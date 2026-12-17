@@ -129,7 +129,14 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:8px 0 0}dt{co
  <div class="card hero"><div class="row sp"><div><div style="opacity:.75">Estimated pay</div><div class="big" id="pay">₹0</div></div><div style="text-align:right"><div style="opacity:.75;font-size:13px">Paid on</div><b id="payw"></b></div></div><div class="row" style="margin-top:16px"><button class="tab" id="pp0">1 – 15 Dec</button><button class="tab" id="pp1">16 – 31 Dec</button></div></div>
  <div class="grid g3"><div class="card stat"><b id="pd">0</b><span>Duty days</span></div><div class="card stat"><b id="pt">0</b><span>Trips</span></div><div class="card stat"><b id="pdl">0</b><span>Delivered</span></div></div>
  <div class="card"><h3>Duty days</h3><div class="cal" id="cal"></div><div class="mut" style="font-size:12px;margin-top:8px">Green days are marked present.</div></div>
- <div class="card"><div class="row sp"><div class="row"><div class="lg"><svg width="26" height="26" viewBox="0 0 52 52" aria-hidden="true"><path d="M10 40c0-12 14-8 14-18s10-8 18-12" fill="none" stroke="#1F4FD8" stroke-width="5" stroke-linecap="round"/><circle cx="10" cy="41" r="5" fill="#0E9F6E"/><circle cx="43" cy="10" r="5" fill="#D7263D"/></svg></div><div><b>Payslip</b><div class="mut" style="font-size:12px" id="psp"></div></div></div><span class="chip">Estimated</span></div>
+ <div class="card"><h3>Salary credited to bank</h3><p class="mut" style="font-size:12px">Record salary deposits received in your bank account. Only the last four account digits are stored here.</p>
+<label for="bankName">Bank name</label><input id="bankName" type="text" placeholder="Bank name">
+<label for="bankLast4">Account last 4 digits</label><input id="bankLast4" type="text" inputmode="numeric" maxlength="4" placeholder="1234">
+<label for="bankDate">Credit date</label><input id="bankDate" type="date">
+<label for="bankAmount">Amount credited (₹)</label><input id="bankAmount" type="text" inputmode="decimal" placeholder="0.00">
+<label for="bankUtr">UTR / transaction reference</label><input id="bankUtr" type="text" placeholder="Optional reference">
+<label for="bankNote">Notes</label><input id="bankNote" type="text" placeholder="Salary period or other note">
+<div style="height:10px"></div><button class="btn" id="bankSave">Save bank credit</button><div id="bankHistory" style="margin-top:12px"></div></div><div class="card"><div class="row sp"><div class="row"><div class="lg"><svg width="26" height="26" viewBox="0 0 52 52" aria-hidden="true"><path d="M10 40c0-12 14-8 14-18s10-8 18-12" fill="none" stroke="#1F4FD8" stroke-width="5" stroke-linecap="round"/><circle cx="10" cy="41" r="5" fill="#0E9F6E"/><circle cx="43" cy="10" r="5" fill="#D7263D"/></svg></div><div><b>Payslip</b><div class="mut" style="font-size:12px" id="psp"></div></div></div><span class="chip">Estimated</span></div>
  <dl style="margin-top:14px"><dt>Rider</dt><dd>V. Sridhar</dd><dt>Rider ID</dt><dd>RIDER-0001</dd><dt>Vehicle</dt><dd>TN14AS8286</dd></dl><div style="border-top:1px dashed var(--line);margin:12px 0"></div>
  <dl><dt>Duty days × ₹800</dt><dd id="pg">₹0</dd><dt>Parcels delivered</dt><dd id="pdl2">0</dd><dt>Distance (odometer)</dt><dd id="pk">0 km</dd><dt>Estimated fuel cost (info only)</dt><dd id="pf">₹0</dd></dl><div style="border-top:2px solid var(--ink);margin:12px 0"></div><div class="row sp"><b>Total payable</b><b class="big" style="font-size:28px" id="pg2">₹0</b></div><div style="height:14px"></div><div class="grid"><button class="btn" id="slip">Download payslip</button><button class="btn alt" id="slipW">Share</button></div></div></section>
 
@@ -190,7 +197,7 @@ function ov(id,on=true){$('#'+id).classList.toggle('on',on)}
 /* nav */
 const IC={home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',trips:'<path d="M4 6h16M4 12h16M4 18h10"/>',veh:'<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6M6 14l3-7h4l3 3h2"/>',pay:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
 [['home','Home'],['trips','Trips'],['veh','Vehicle'],['pay','Pay'],['me','Profile']].forEach(([k,l])=>{const b=document.createElement('button');b.dataset.k=k;b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>${l}`;b.onclick=()=>go(k);$('#navIn').append(b)});
-function go(k){$$('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+(k==='me'?'me':k)));$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));$('#dock').style.display=k==='home'?'flex':'none';if(k==='trips')rTrips();if(k==='veh'){rVeh();rFuel()}if(k==='pay')rPay();if(k==='me')rMe();scrollTo(0,0)}
+function go(k){$$('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+(k==='me'?'me':k)));$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));$('#dock').style.display=k==='home'?'flex':'none';if(k==='trips')rTrips();if(k==='veh'){rVeh();rFuel()}if(k==='pay'){rPay();loadBankHistory()}if(k==='me')rMe();scrollTo(0,0)}
 /* slider */
 function dock(kind,label,cb){const d=$('#dockIn');if(!kind){d.innerHTML='';return}
  d.innerHTML=`<div class="sl ${kind}"><input type="range" min="0" max="100" value="0" aria-label="${label}"><span>${label}</span></div>`;const i=d.querySelector('input');
@@ -343,7 +350,7 @@ function summary(){clearInterval(timer);const sim=Date.now()-S.t0,s=new Date(S.t
  $('#sumBody').innerHTML=`<div class="card" style="margin:0 0 10px"><dl><dt>Started</dt><dd>${t12(s)}</dd><dt>Ended</dt><dd>${t12(e)}</dd><dt>Time on duty</dt><dd>${dur(sim)}</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Starting odometer</dt><dd>${S.oS}</dd><dt>Ending odometer</dt><dd>${S.oE}</dd><dt>Distance by odometer</dt><dd>${od} km</dd><dt>Distance by GPS</dt><dd>${f2(S.km)} km</dd><dt>Home to DC</dt><dd>${S.lg[0].toFixed(1)} km</dd><dt>DC to delivery area</dt><dd>${S.lg[1].toFixed(1)} km</dd><dt>Inside delivery area</dt><dd>${S.lg[2].toFixed(1)} km</dd><dt>Top / average speed</dt><dd>${S.mx} / ${S.rec.avg} km/h</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Collected</dt><dd>${sum(S.P)}</dd><dt>Delivered</dt><dd>${S.rec.del}</dd><dt>Undelivered</dt><dd>${S.rec.und}</dd><dt>RTO / return</dt><dd>${S.rec.rto}</dd><dt>Fuel used (est.)</dt><dd>${L.toFixed(2)} L</dd><dt>Fuel cost (est.)</dt><dd>₹${(L*PRICE).toFixed(0)}</dd><dt>Attendance</dt><dd>Present</dd></dl></div>`;ov('o-sum')}
-$('#sumOk').onclick=async()=>{try{if(AUTH&&S.remoteId){await syncRemoteTrip();await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'completed',ended_at:new Date().toISOString(),end_odometer:S.oE})});}TR.unshift({...S.rec,remoteId:S.remoteId});S.st='idle';persistRM();stopNativeGps();lastGpsPoint=null;dock(0);ov('o-sum',false);rHome();toast('Trip saved to your account');}catch(e){toast('Could not sync trip. Keep app data until sync completes.')}};
+$('#sumOk').onclick=async()=>{try{if(AUTH&&S.remoteId){await syncRemoteTrip();await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'completed',ended_at:new Date().toISOString(),end_odometer:S.oE})}); await sb('/rest/v1/trip_share_sessions?trip_id=eq.'+S.remoteId+'&is_active=eq.true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({is_active:false,ended_at:new Date().toISOString()})});}TR.unshift({...S.rec,remoteId:S.remoteId});S.st='idle';persistRM();stopNativeGps();lastGpsPoint=null;dock(0);ov('o-sum',false);rHome();toast('Trip saved to your account');}catch(e){toast('Could not sync trip. Keep app data until sync completes.')}};
 /* trips / vehicle / pay */
 function rTrips(){const by={};TR.slice().reverse().forEach(t=>(by[t.d.toDateString()]=by[t.d.toDateString()]||[]).push(t));
  const run=S.st!=='idle'?'<div class="card"><span class="chip">Trip in progress</span><p class="mut" style="margin:8px 0 0">'+(S.id||'Active trip')+' · '+S.st+'</p></div>':'';
@@ -356,7 +363,7 @@ function openTrip(i){const t=TR[i],lgs=t.lg||[+(t.gps*.16).toFixed(1),+(t.gps*.2
  <div class="card"><h3>Timeline</h3><div class="tl" style="margin-top:12px"><div><b>Trip started</b><span>${t12(t.d)} · odometer ${t.oS}</span></div><div><b>Arrived at Dispatch Center</b><span>${t12(t.tA)}</span></div><div><b>Parcels collected, marked present</b><span>${t12(t.tC)} · ${t.col} parcels</span></div><div><b>Delivery started</b><span>${t12(t.tD)}</span></div><div><b>Trip ended</b><span>${t12(t.e)} · odometer ${t.oE}</span></div></div></div>
  <div class="card"><h3>Parcels by client</h3>${Object.keys(t.P).filter(c=>t.P[c]).map(c=>`<div class="row" style="margin-top:12px">${lg(c,40)}<div class="grow"><div class="row sp"><b>${c}</b><b>${t.P[c]}</b></div><div class="pb"><i style="width:${t.P[c]/t.col*100}%;background:${CLR[c]}"></i></div></div></div>`).join('')}</div>
  <div class="card"><h3>Distance by GPS</h3><div class="seg"><i style="flex:${lgs[0]};background:var(--blue)"></i><i style="flex:${lgs[1]};background:var(--amber)"></i><i style="flex:${lgs[2]};background:var(--green)"></i></div><dl><dt>Home to DC</dt><dd>${(+lgs[0]).toFixed(1)} km</dd><dt>DC to delivery area</dt><dd>${(+lgs[1]).toFixed(1)} km</dd><dt>Inside delivery area</dt><dd>${(+lgs[2]).toFixed(1)} km</dd><dt>Average speed</dt><dd>${t.avg} km/h</dd></dl></div>
- <div class="card"><h3>Odometer photos</h3><div class="grid" style="margin-top:10px">${wm('START',t.oS)}${wm('END',t.oE)}</div></div>`;ov('o-trip')}
+ <div class="card" id="tripPhotos"><h3>Odometer photos</h3><p class="mut">Loading saved photos…</p></div>`;ov('o-trip');loadTripPhotos(t)}
 function rVeh(){$('#cpk').textContent=(PRICE/MIL).toFixed(2);const k=TR.reduce((a,t)=>a+t.odo,0);$('#vk').textContent=k;$('#vl').textContent=(k/MIL).toFixed(1);$('#vc').textContent='₹'+Math.round(k/MIL*PRICE);
  const by={};TR.forEach(t=>by[t.d.toDateString()]=(by[t.d.toDateString()]||0)+t.odo);const mx=Math.max(1,...Object.values(by));
  $('#fuelDays').innerHTML=Object.entries(by).map(([d,k])=>`<div style="margin-top:12px"><div class="row sp"><b>${dt(new Date(d))}</b><span>${k} km · <b>₹${Math.round(k/MIL*PRICE)}</b></span></div><div class="pb"><i style="width:${k/mx*100}%;background:var(--amber)"></i></div></div>`).join('')}
@@ -378,6 +385,28 @@ $('#fAm').oninput=fPrice;$('#fLi').oninput=fPrice;
 $('#addFuel').onclick=()=>{fChips();$('#fAm').value='';$('#fLi').value='';$('#fOd').value=Math.max(...TR.map(t=>t.oE),...FUEL.map(x=>x.od));fPrice();ov('o-fuel')};
 $('#fSave').onclick=()=>{const a=parseFloat($('#fAm').value),l=parseFloat($('#fLi').value),o=parseInt($('#fOd').value);if(!(a>0&&l>0&&o>0)){toast('Enter amount, litres and odometer');return}FUEL.push({d:new Date(),st:ST[fSel],am:a,li:l,od:o});ov('o-fuel',false);rFuel();toast('Petrol entry saved')};
 $('#slip').onclick=()=>toast('Payslip saved (preview)');$('#slipW').onclick=()=>toast('Sharing menu opens in the app');
+
+async function loadBankHistory(){
+ if(!AUTH)return;try{const rows=await bankRecords();$('#bankHistory').innerHTML=rows.length?'<h3>Bank credits</h3>'+rows.map(x=>'<div class="li"><div><b>'+new Date(x.transaction_date+'T00:00:00').toLocaleDateString('en-IN')+'</b><div class="mut" style="font-size:12px">'+(x.bank_name||'Bank')+' · •••• '+(x.account_last4||'----')+'</div><div class="mut" style="font-size:12px">'+(x.utr_reference||x.description||'')+'</div></div><b>₹'+Number(x.amount).toLocaleString('en-IN')+'</b></div>').join(''):'<p class="mut">No salary credits recorded yet.</p>'}catch(e){$('#bankHistory').textContent='Unable to load bank credits.'}
+}
+$('#bankDate').value=new Date().toISOString().slice(0,10);
+$('#bankSave').onclick=async()=>{
+ if(!AUTH){toast('Sign in to save bank credits');return}
+ const bank=$('#bankName').value.trim(),last4=$('#bankLast4').value.trim(),date=$('#bankDate').value,amount=Number($('#bankAmount').value),utr=$('#bankUtr').value.trim(),note=$('#bankNote').value.trim();
+ if(!bank||!/^[0-9]{4}$/.test(last4)||!date||!(amount>0)){toast('Enter bank name, last 4 digits, date and valid amount');return}
+ const b=$('#bankSave');b.disabled=true;
+ try{await sb('/rest/v1/salary_bank_transactions',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,transaction_date:date,amount,bank_name:bank,account_last4:last4,utr_reference:utr||null,description:note||null})});$('#bankAmount').value='';$('#bankUtr').value='';$('#bankNote').value='';await loadBankHistory();toast('Salary credit saved to your account')}
+ catch(e){toast(e.message||'Could not save bank credit')}finally{b.disabled=false}
+};
+async function loadTripPhotos(t){
+ const host=$('#tripPhotos');if(!host||!t.remoteId||!AUTH){if(host)host.innerHTML='<h3>Odometer photos</h3><p class="mut">No cloud photos are linked to this trip.</p>';return}
+ try{const rows=await sb('/rest/v1/trip_photos?trip_id=eq.'+t.remoteId+'&select=photo_type,storage_path,captured_at&order=captured_at.asc');
+ if(!rows.length){host.innerHTML='<h3>Odometer photos</h3><p class="mut">No photos saved for this trip.</p>';return}
+ const cards=await Promise.all(rows.map(async p=>{const r=await fetch(SB.supabaseUrl+'/storage/v1/object/sign/routemate-private/'+p.storage_path,{method:'POST',headers:{apikey:SB.supabasePublishableKey,Authorization:'Bearer '+AUTH.access_token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});const d=await r.json();return '<div><b>'+p.photo_type.replaceAll('_',' ')+'</b>'+(d.signedURL?'<img src="'+SB.supabaseUrl+'/storage/v1'+d.signedURL+'" style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin-top:8px">':'<p class="mut">Photo unavailable</p>')+'</div>'}));
+ host.innerHTML='<h3>Odometer photos</h3><div class="grid" style="margin-top:10px">'+cards.join('')+'</div>';
+ }catch(e){host.innerHTML='<h3>Odometer photos</h3><p class="mut">Could not load saved photos.</p>'}
+}
+
 const clock=()=>{const p=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).split(' ');$('#clk').textContent=p[0];$('#clks').textContent=(p[1]||'').toUpperCase()};clock();setInterval(clock,1000);
 go('home');
 </script></body></html>
