@@ -82,6 +82,24 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:8px 0 0}dt{co
 .tg{-webkit-appearance:none;appearance:none;width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;cursor:pointer;flex:none;margin:0}.tg:checked{background:var(--green)}.tg:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}.tg:checked:before{left:23px}
 @media(prefers-reduced-motion:reduce){.tg:before{transition:none}}
 .big{font-size:46px;font-weight:800;letter-spacing:-1.5px;line-height:1}
+</style><style id="routemate-polish">
+input[type=email],input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid #dfe4ee;background:#f5f7fb;color:#10234a;font:inherit;min-height:54px;outline:none}
+input:focus{border-color:#2453d4;box-shadow:0 0 0 3px rgba(36,83,212,.12)}
+#login{background:linear-gradient(155deg,#0b1e49 0%,#173c86 36%,#f2f5fa 36%,#f2f5fa 100%);padding:20px 18px 0}
+#login>div:first-child{margin:0 auto 22px!important;text-align:center}
+#login .logo{width:76px;height:76px;border-radius:24px;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+#login .sheetbox{max-width:480px;width:100%;box-sizing:border-box;border-radius:28px 28px 0 0;padding:28px 24px calc(30px + env(safe-area-inset-bottom));box-shadow:0 -8px 32px rgba(12,30,70,.08)}
+#login .sheetbox h2{font-size:26px;margin:0 0 8px}
+#login .sheetbox .mut{font-size:14px;line-height:1.5}
+#login .sheetbox label{font-size:14px;font-weight:600;margin:16px 0 7px}
+#login .sheetbox .btn{min-height:56px;border-radius:15px;font-size:16px;font-weight:750;box-shadow:0 6px 16px rgba(31,79,216,.14)}
+#salaryBankCard{border:1px solid #dce5f3;box-shadow:0 8px 22px rgba(12,30,70,.05)}
+#salaryBankCard .row{display:flex;align-items:center;gap:10px}
+#salaryBankCard input{margin-bottom:5px}
+#cam{background:radial-gradient(ellipse at center,#14264b 0%,#05070d 70%);border:1px solid #1c2d4e}
+#cam:after{content:"";position:absolute;inset:16px 18px;border:1px solid rgba(74,222,156,.25);border-radius:12px;pointer-events:none}
+#cam b{height:3px;box-shadow:0 0 12px #4ade9c,0 0 28px rgba(74,222,156,.55)}
+#cam span{z-index:1;text-align:center;padding:0 24px;font-weight:600}
 </style></head><body>
 <div id="splash"><div class="logo"><svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><path d="M10 40c0-12 14-8 14-18s10-8 18-12" fill="none" stroke="#1F4FD8" stroke-width="5" stroke-linecap="round"/><circle cx="10" cy="41" r="5" fill="#0E9F6E"/><circle cx="43" cy="10" r="5" fill="#D7263D"/></svg></div><h1>RouteMate Rider</h1><div style="opacity:.7">Your shift. Your route. Your record.</div></div>
 
@@ -242,14 +260,14 @@ async function syncGpsPoint(point){
  try{await sb('/rest/v1/trip_locations',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({trip_id:S.remoteId,user_id:AUTH_USER.id,recorded_at:new Date(point.time).toISOString(),latitude:point.lat,longitude:point.lon,accuracy_m:point.accuracy,speed_kmh:point.speed*3.6})})}catch(e){console.warn('Location cloud sync',e)}
 }
 async function uploadPendingOdoPhoto(kind){
- const file=kind==='start_odometer'?odoPhotoFile:endPhotoFile;if(!file||!AUTH||!S.remoteId)return;
+ const file=kind==='start_odometer'?odoPhotoFile:endPhotoFile;if(!file)return;if(!AUTH||!S.remoteId)throw Error('Sign in and sync the trip before uploading odometer photos.');
  const path=AUTH_USER.id+'/'+S.remoteId+'/'+kind+'_'+Date.now()+'.jpg';
  const r=await fetch(SB.supabaseUrl+'/storage/v1/object/routemate-private/'+path,{method:'POST',headers:{apikey:SB.supabasePublishableKey,Authorization:'Bearer '+AUTH.access_token,'Content-Type':file.type||'image/jpeg','x-upsert':'true'},body:file});
  if(!r.ok)throw Error('Could not upload odometer photo: '+await r.text());
  await sb('/rest/v1/trip_photos',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,trip_id:S.remoteId,photo_type:kind,storage_path:path})});
  const field=kind==='start_odometer'?'start_odometer_photo_path':'end_odometer_photo_path';
  await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({[field]:path})});
- if(kind==='start_odometer')odoPhotoFile=null;else endPhotoFile=null;
+ if(kind==='start_odometer')odoPhotoFile=null;else endPhotoFile=null;toast(kind==='start_odometer'?'Starting odometer photo saved to cloud.':'Ending odometer photo saved to cloud.');
 }
 async function bankRecords(){return await sb('/rest/v1/salary_bank_transactions?select=*&order=transaction_date.desc')}
 async function loginFlow(signup=false){
@@ -276,7 +294,7 @@ function wk(){const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(
 function dur(ms){const m=Math.round(ms/60000);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'}
 function startFlow(){S.pend='start';openOdo()}
 function openOdo(){$('#odoT').textContent=S.pend==='start'?'Starting odometer':'Ending odometer';$('#odoRes').style.display='none';$('#snap').style.display='block';$('#cam').innerHTML='<b></b><span>Point the camera at the odometer</span>';ov('o-odo')}
-window.onNativeOdometerRead=(text)=>{const matches=String(text||'').match(/\\b\\d{4,7}\\b/g)||[];if(!matches.length){toast('Odometer not detected. Please enter it manually.');return}const value=matches.map(x=>Number(x)).filter(x=>x>0&&x<1000000).sort((a,b)=>b-a)[0];if(value){$('#odo').value=String(value);toast('Odometer reading detected: '+value+' km')}};window.onNativeOdometerError=(message)=>toast(message);
+window.onNativeOdometerRead=(text)=>{const matches=String(text||'').match(/[0-9]{4,7}/g)||[];if(!matches.length){toast('Odometer not detected. Please enter it manually.');return}const value=matches.map(x=>Number(x)).filter(x=>x>0&&x<1000000).sort((a,b)=>b-a)[0];if(value){$('#odo').value=String(value);toast('Odometer reading detected: '+value+' km')}};window.onNativeOdometerError=(message)=>toast(message);
 let odoPhotoInput;$('#snap').onclick=()=>{if(!odoPhotoInput){odoPhotoInput=document.createElement('input');odoPhotoInput.type='file';odoPhotoInput.accept='image/*';odoPhotoInput.setAttribute('capture','environment');odoPhotoInput.onchange=()=>{const f=odoPhotoInput.files&&odoPhotoInput.files[0];if(!f)return;const u=URL.createObjectURL(f);$('#cam').innerHTML='<img src="'+u+'" style="max-width:100%;max-height:130px;object-fit:contain"><div class="wm">Photo captured · Enter odometer reading manually</div>';$('#snap').style.display='none';$('#odoRes').style.display='block';odoPhotoFile=f;$('#odo').value='';$('#odo').focus()}}odoPhotoInput.click()};
 $('#odoOk').onclick=async()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;await beginTrip()}else{S.oE=v;endPhotoFile=odoPhotoFile;persistRM();try{await uploadPendingOdoPhoto('end_odometer')}catch(e){console.error(e);toast('Ending photo upload failed. Trip will remain on this phone.')}await summary()}};
 async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`,P:{},A:{},remoteId:null,tA:0,tC:0,tD:0});
@@ -390,7 +408,7 @@ function rVeh(){$('#cpk').textContent=(PRICE/MIL).toFixed(2);const k=TR.reduce((
  $('#fuelDays').innerHTML=Object.entries(by).map(([d,k])=>`<div style="margin-top:12px"><div class="row sp"><b>${dt(new Date(d))}</b><span>${k} km · <b>₹${Math.round(k/MIL*PRICE)}</b></span></div><div class="pb"><i style="width:${k/mx*100}%;background:var(--amber)"></i></div></div>`).join('')}
 let PP=new Date().getDate()>15?1:0;
 function rPay(){const now=new Date(),year=now.getFullYear(),month=now.getMonth(),lastDay=new Date(year,month+1,0).getDate(),a=PP?16:1,b=PP?lastDay:15,mine=TR.filter(t=>t.d.getFullYear()===year&&t.d.getMonth()===month&&t.d.getDate()>=a&&t.d.getDate()<=b),days=new Set(mine.map(t=>t.d.getDate())),k=mine.reduce((x,t)=>x+t.odo,0),del=mine.reduce((x,t)=>x+t.del,0),amt='₹'+(days.size*RATE).toLocaleString('en-IN'),payDate=PP?new Date(year,month+1,10):new Date(year,month,25),periodLabel=(PP?'16 – '+b:'1 – 15')+' '+now.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
- $('#pp0').classList.toggle('on',!PP);$('#pp1').classList.toggle('on',!!PP);$('#pay').textContent=amt;$('#payw').textContent=payDate.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});$('#psp').textContent=periodLabel;
+ $('#pp0').textContent='1 – 15 '+now.toLocaleDateString('en-IN',{month:'short',year:'numeric'});$('#pp1').textContent='16 – '+lastDay+' '+now.toLocaleDateString('en-IN',{month:'short',year:'numeric'});$('#pp0').classList.toggle('on',!PP);$('#pp1').classList.toggle('on',!!PP);$('#pay').textContent=amt;$('#payw').textContent=payDate.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});$('#psp').textContent=periodLabel;
  $('#pd').textContent=days.size;$('#pt').textContent=mine.length;$('#pdl').textContent=del;$('#pdl2').textContent=del;$('#pk').textContent=k+' km';$('#pg').textContent=amt;$('#pg2').textContent=amt;$('#pf').textContent='₹'+Math.round(k/MIL*PRICE);
  $('#cal').innerHTML=Array.from({length:b-a+1},(_,i)=>a+i).map(day=>'<div class="cd'+(days.has(day)?' on':'')+'">'+day+'</div>').join('')}
 $('#pp0').onclick=()=>{PP=0;rPay()};$('#pp1').onclick=()=>{PP=1;rPay()};
