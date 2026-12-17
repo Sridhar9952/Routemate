@@ -1,6 +1,10 @@
 # RouteMate Rider Android
-The original supplied HTML interface is packaged locally in the Android app at app/src/main/assets/index.html. The app UI does not require a public website domain.
 
-GitHub Actions builds a debug APK on every push to main and on manual dispatch. Download from Actions → latest successful run → Artifacts → RouteMate-Rider-debug-apk.
+This repository contains the Android project and the original supplied RouteMate Rider HTML interface bundled locally in the APK.
 
-IMPORTANT: the supplied HTML is a prototype and still includes simulated GPS movement, demo records and a placeholder share URL. Those elements are not real tracking. The Android wrapper is an initial packaging layer; operational live GPS, camera OCR, secure rider authentication, cloud sync and share-server functions still require implementation and testing before real-world use.
+## Build
+A push to main or manual workflow dispatch runs the Android build.
+Open the Actions tab, select **RouteMate Android APK**, open the latest successful run, then download the **RouteMate-Rider-2.0.0-debug** artifact. Extract the ZIP to get the APK.
+
+## Important status
+This is a development build. A successful Gradle build does not prove device-level camera, GPS, authentication, live sharing, or trip-history behavior. Test these on a physical Android phone before operational use.
