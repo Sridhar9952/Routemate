@@ -183,7 +183,7 @@ let S={st:'idle',km:0,lg:[0,0,0],sp:0,mx:0,t0:0,id:'',oS:16752,oE:0,P:{},pend:'s
  {id:'RM261214-0842',d:new Date(2026,11,14,8,42),e:new Date(2026,11,14,15,10),km:38.4,odo:38,gps:38.4,del:32,und:2,rto:1,pick:0,col:35,top:52,avg:24},
  {id:'RM261215-0838',d:new Date(2026,11,15,8,38),e:new Date(2026,11,15,16,2),km:41.1,odo:42,gps:41.1,del:34,und:1,rto:0,pick:2,col:35,top:55,avg:25}];
 TR.forEach(t=>{t.P=t.P||{Lenskart:16,FNP:8,SAVANA:6,Asaya:3,Newme:2,Other:0};t.tA=t.tA||new Date(+t.d+42*6e4);t.tC=t.tC||new Date(+t.d+58*6e4);t.tD=t.tD||new Date(+t.d+75*6e4);t.oS=t.oS||16600;t.oE=t.oE||t.oS+t.odo});
-let timer,perms=false,sl={};
+try{const saved=JSON.parse(localStorage.getItem('rm_trips_v1')||'null');if(Array.isArray(saved))TR=saved.map(t=>({...t,d:new Date(t.d),e:new Date(t.e),tA:t.tA?new Date(t.tA):null,tC:t.tC?new Date(t.tC):null,tD:t.tD?new Date(t.tD):null}));}catch(e){} function persistRM(){try{localStorage.setItem('rm_trips_v1',JSON.stringify(TR));localStorage.setItem('rm_fuel_v1',JSON.stringify(FUEL));}catch(e){}} let timer,perms=false,sl={};
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
 function ov(id,on=true){$('#'+id).classList.toggle('on',on)}
 /* nav */
@@ -195,9 +195,7 @@ function dock(kind,label,cb){const d=$('#dockIn');if(!kind){d.innerHTML='';retur
  d.innerHTML=`<div class="sl ${kind}"><input type="range" min="0" max="100" value="0" aria-label="${label}"><span>${label}</span></div>`;const i=d.querySelector('input');
  i.oninput=()=>i.style.setProperty('--p',i.value+'%');let done=false;const end=()=>{if(done)return;if(+i.value>=96){done=true;d.innerHTML='';cb()}else{i.value=0;i.style.setProperty('--p','0%')}};i.onchange=end;i.onpointerup=end;i.ontouchend=end}
 /* login */
-setTimeout(()=>{$('#splash').style.display='none';$('#login').style.display='flex'},1300);
-$('#signin').onclick=()=>{$('#login').style.display='none';rHome()};
-$('#out').onclick=()=>{$('#login').style.display='flex'};
+const sessionKey='rm_logged_in_v1';setTimeout(()=>{$('#splash').style.display='none';if(localStorage.getItem(sessionKey)==='1'){$('#login').style.display='none';rHome();startNativeGps()}else $('#login').style.display='flex'},500);$('#signin').onclick=()=>{localStorage.setItem(sessionKey,'1');$('#login').style.display='none';rHome();startNativeGps()};$('#out').onclick=()=>{localStorage.removeItem(sessionKey);stopNativeGps();$('#login').style.display='flex'};
 /* flow */
 function rHome(){const idle=S.st==='idle';$('#idle').style.display=idle?'block':'none';$('#trip').style.display=idle?'none':'block';
  $('#today').textContent=dt(new Date());const td=TR.filter(x=>x.d.toDateString()===new Date().toDateString());$('#hT').textContent=td.length;$('#hK').textContent=td.reduce((a,x)=>a+x.km,0).toFixed(0);$('#hP').textContent=td.reduce((a,x)=>a+x.del,0);
@@ -208,23 +206,19 @@ function wk(){const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(
 function dur(ms){const m=Math.round(ms/60000);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'}
 function startFlow(){S.pend='start';openOdo()}
 function openOdo(){$('#odoT').textContent=S.pend==='start'?'Starting odometer':'Ending odometer';$('#odoRes').style.display='none';$('#snap').style.display='block';$('#cam').innerHTML='<b></b><span>Point the camera at the odometer</span>';ov('o-odo')}
-$('#snap').onclick=()=>{const v=S.pend==='start'?S.oS:S.oS+Math.round(S.km*1.01),n=new Date();
- $('#cam').innerHTML=`<div style="font:800 40px ui-monospace,monospace;color:#fff;letter-spacing:4px">${v}</div><div class="wm">RouteMate Rider · V. Sridhar · TN14AS8286<br>${n.toLocaleDateString('en-IN')} ${t12(n)} · ${S.pend==='start'?'START':'END'}<br>GPS 12.916942, 80.170093 · ±6 m</div>`;
- $('#snap').style.display='none';$('#odoRes').style.display='block';$('#odo').value=v};
-$('#odoOk').onclick=()=>{const v=parseInt($('#odo').value)||0;ov('o-odo',false);if(S.pend==='start'){S.oS=v;beginTrip()}else{S.oE=v;summary()}};
+let odoPhotoInput;$('#snap').onclick=()=>{if(!odoPhotoInput){odoPhotoInput=document.createElement('input');odoPhotoInput.type='file';odoPhotoInput.accept='image/*';odoPhotoInput.setAttribute('capture','environment');odoPhotoInput.onchange=()=>{const f=odoPhotoInput.files&&odoPhotoInput.files[0];if(!f)return;const u=URL.createObjectURL(f);$('#cam').innerHTML='<img src="'+u+'" style="max-width:100%;max-height:130px;object-fit:contain"><div class="wm">Photo captured · Enter odometer reading manually</div>';$('#snap').style.display='none';$('#odoRes').style.display='block';$('#odo').value='';$('#odo').focus()}}odoPhotoInput.click()};
+$('#odoOk').onclick=()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;beginTrip()}else{S.oE=v;summary()}};
 function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`,P:{},A:{}});
- $('#tid').textContent=S.id;$('#pcard').style.display='none';rHome();toast('Trip started. GPS is recording.');S.tok=Math.random().toString(36).slice(2,8);setTimeout(openShare,900);clearInterval(timer);timer=setInterval(tick,1000)}
+ $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);persistRM()}
 const STG=['Heading to Medavakkam DC','At Dispatch Center','Collect parcels','Delivering','Audit'];
 function stageUI(){const o={toDC:0,atDC:1,ready:2,deliv:3}[S.st];$('#steps').innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<o?'d':i===o?'c':''}"></i>`).join('');$('#stg').textContent=STG[o]||'';
  if(S.st==='atDC')dock('b','Slide: arrived at Dispatch Center',()=>{S.st='atDC';openParc()});else if(S.st==='ready')dock('b','Slide to start delivery',()=>{S.st='deliv';S.tD=Date.now();stageUI();toast('Delivery started')});else if(S.st==='deliv')dock('r','Slide to end trip',openAud);else dock(0)}
-function tick(){const el=(Date.now()-S.t0)/1000,sim=el*40;
- if(S.st==='atDC'||S.st==='ready'){S.sp=0}else{S.sp=Math.max(8,Math.round(26+10*Math.sin(el/3)+6*Math.sin(el)));const d=S.sp/3600*40;S.km+=d;
-  if(S.st==='toDC'){S.lg[0]+=d;if(S.lg[0]>=PLAN[0]-0.01){S.st='atDC';S.sp=0;S.tA=Date.now();toast('Reached Medavakkam DC (within 10 m)');stageUI()}}
-  else if(S.lg[1]<PLAN[1]){S.lg[1]+=d;if(S.lg[1]>=PLAN[1])toast('Entered delivery area')}else S.lg[2]+=d}
- S.mx=Math.max(S.mx,S.sp);const h=sim/3600;
- $('#km').textContent=f2(S.km);$('#spd').textContent=S.sp;$('#arc').setAttribute('stroke-dasharray',Math.min(100,S.sp/60*100)+' 100');
- $('#dur').textContent=Math.floor(h)+':'+String(Math.floor(sim/60%60)).padStart(2,'0');$('#mx').textContent=S.mx;$('#av').textContent=h>0?Math.round(S.km/h):0;
- [0,1,2].forEach(i=>$('#l'+i).textContent=S.lg[i].toFixed(1));mark();live();nxu()}
+let nativeGps=null,lastGpsPoint=null;
+function startNativeGps(){if(window.RouteMate&&RouteMate.startGps)RouteMate.startGps()}
+function stopNativeGps(){if(window.RouteMate&&RouteMate.stopGps)RouteMate.stopGps()}
+window.onNativeLocation=(lat,lon,accuracy,speed,ts)=>{if(!Number.isFinite(lat)||!Number.isFinite(lon)||accuracy>50)return;const now=Number(ts)||Date.now();nativeGps={lat,lon,accuracy,speed:Math.max(0,Number(speed)||0),time:now};if(S.st!=='idle'&&S.st!=='done'){if(lastGpsPoint){const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(lat-lastGpsPoint.lat),dLon=rad(lon-lastGpsPoint.lon),a=Math.sin(dLat/2)**2+Math.cos(rad(lastGpsPoint.lat))*Math.cos(rad(lat))*Math.sin(dLon/2)**2,meters=2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)),elapsed=(now-lastGpsPoint.time)/1000;if(meters>=2&&meters<=Math.max(100,Math.max(1,elapsed)*45)){const km=meters/1000;S.km+=km;if(S.st==='toDC')S.lg[0]+=km;else if(S.st==='deliv')S.lg[2]+=km}}lastGpsPoint={lat,lon,time:now};S.sp=Math.round(nativeGps.speed*3.6);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=accuracy;persistRM();renderGpsStats()}};
+function renderGpsStats(){const elapsed=Math.max(0,(Date.now()-S.t0)/1000),hours=elapsed/3600;$('#km').textContent=f2(S.km);$('#spd').textContent=S.sp;$('#arc').setAttribute('stroke-dasharray',Math.min(100,S.sp/60*100)+' 100');$('#dur').textContent=Math.floor(elapsed/3600)+':'+String(Math.floor(elapsed/60%60)).padStart(2,'0');$('#mx').textContent=S.mx;$('#av').textContent=hours>0?Math.round(S.km/hours):0;[0,1,2].forEach(i=>$('#l'+i).textContent=S.lg[i].toFixed(1));nxu()}
+function tick(){if(S.st==='idle')return;renderGpsStats();if(!nativeGps)$('#nxT').textContent='Waiting for phone GPS signal';}
 function nxu(){const rem=Math.max(0,(PLAN[0]-S.lg[0])*1000),m=x=>x>=1000?(x/1000).toFixed(1)+' km':Math.round(x)+' m',tot=PLAN[0]+PLAN[1],left=Math.max(0,tot-S.lg[0]-S.lg[1]),sp=Math.max(S.sp,20),eta=k=>t12(new Date(Date.now()+k/sp*3600000));let T,C,B,L,E;
  if(S.st==='toDC'){T='Heading to Medavakkam DC';C=m(rem)+' to go';B=S.lg[0]/PLAN[0]*100;L='Home to DC';E='Arrive '+eta(rem/1000)}
  else if(S.st==='atDC'){T='Within 10 m of Dispatch Center';C='Arrived';B=100;L='Slide below to confirm';E=''}
@@ -237,8 +231,8 @@ $('#map1').innerHTML=MAP;$('#map2').innerHTML=MAP;
 function mark(){const tot=PLAN[0]+PLAN[1],fr=Math.min(1,(S.lg[0]+S.lg[1]+S.lg[2])/tot);$$('.map').forEach(m=>{const p=m.querySelector('.rt'),pt=p.getPointAtLength(p.getTotalLength()*fr),k=m.querySelector('.mk');k.setAttribute('cx',pt.x);k.setAttribute('cy',pt.y)})}
 function live(){if(!$('#o-live').classList.contains('on'))return;const left=Math.max(0,PLAN[0]+PLAN[1]-S.lg[0]-S.lg[1]),sp=Math.max(S.sp,20);
  $('#lsp').textContent=S.sp;$('#lleft').textContent=left.toFixed(1);$('#leta').textContent=t12(new Date(Date.now()+left/sp*3600000*(S.st==='deliv'?1:1.4)*1));$('#ldep').textContent=t12(new Date(S.t0));$('#lsub').textContent=S.id+' · '+(STG[{toDC:0,atDC:1,ready:2,deliv:3}[S.st]]||'')}
-function lnk(){return 'https://routemate.live/t/'+(S.tok||'8xK2q9')}
-function openShare(){$('#shLink').textContent=lnk();const m='V. Sridhar is on the way. Track trip '+S.id+' live: '+lnk();$('#shWa').href='https://wa.me/?text='+encodeURIComponent(m);$('#shSms').href='sms:?body='+encodeURIComponent(m);ov('o-share')}
+function lnk(){return ''}
+function openShare(){$('#shLink').textContent='Live sharing is not configured yet';const m='V. Sridhar trip '+S.id+' is in progress.';$('#shWa').href='https://wa.me/?text='+encodeURIComponent(m);$('#shSms').href='sms:?body='+encodeURIComponent(m);ov('o-share')}
 $('#shareBtn').onclick=openShare;$('#shTop').onclick=openShare;
 $('#shCopy').onclick=()=>{try{navigator.clipboard.writeText(lnk()).then(()=>toast('Link copied'),()=>toast('Press and hold the link to copy'))}catch(e){toast('Press and hold the link to copy')}};
 $('#shMore').onclick=()=>{if(navigator.share)navigator.share({title:'RouteMate live trip',text:'Track my trip',url:lnk()}).catch(()=>{});else toast('The sharing menu is not available here')};
