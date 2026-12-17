@@ -16,6 +16,8 @@ import java.io.File
 import android.os.Build
 import android.os.Bundle
 import android.webkit.*
+import android.print.PrintManager
+import android.print.PrintAttributes
 import androidx.core.content.ContextCompat
 class MainActivity : Activity() {
  private lateinit var web:WebView
@@ -65,6 +67,27 @@ class MainActivity : Activity() {
   @JavascriptInterface fun startGps(){runOnUiThread{gpsRequested=true;val fine=ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(!fine){val requested=mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requested.add(Manifest.permission.POST_NOTIFICATIONS);requestPermissions(requested.toTypedArray(),41)}else{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),42);startGpsService()}}}
   @JavascriptInterface fun stopGps(){runOnUiThread{gpsRequested=false;stopService(Intent(this@MainActivity,GpsTrackingService::class.java))}}
   @JavascriptInterface fun shareTrip(message:String){runOnUiThread{try{val i=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,message)};startActivity(Intent.createChooser(i,"Share trip"))}catch(e:Exception){}}}
+  @JavascriptInterface fun printPayslip(html:String){
+   runOnUiThread{
+    try{
+     val printView=WebView(this@MainActivity)
+     printView.settings.javaScriptEnabled=false
+     printView.webViewClient=object:WebViewClient(){
+      override fun onPageFinished(view:WebView?,url:String?){
+       try{
+        val manager=getSystemService(Context.PRINT_SERVICE) as PrintManager
+        val adapter=printView.createPrintDocumentAdapter("RouteMate-Payslip")
+        val attrs=PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+         .setResolution(PrintAttributes.Resolution("routemate","RouteMate",300,300))
+         .setMinMargins(PrintAttributes.Margins(250,250,250,250)).build()
+        manager.print("RouteMate Payslip",adapter,attrs)
+       }catch(e:Exception){android.widget.Toast.makeText(this@MainActivity,"Could not open PDF print dialog",android.widget.Toast.LENGTH_LONG).show()}
+      }
+     }
+     printView.loadDataWithBaseURL(null,html,"text/html","UTF-8",null)
+    }catch(e:Exception){android.widget.Toast.makeText(this@MainActivity,"Payslip PDF unavailable",android.widget.Toast.LENGTH_LONG).show()}
+   }
+  }
  }
  private fun startGpsService(){try{ContextCompat.startForegroundService(this,Intent(this,GpsTrackingService::class.java))}catch(e:Exception){web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Android could not start GPS service.');",null)}}
  override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==41){val fine=ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(fine&&gpsRequested)startGpsService()else web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Precise location permission is required.');",null)}}

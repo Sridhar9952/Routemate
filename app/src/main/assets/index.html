@@ -408,7 +408,7 @@ $('#fSave').onclick=()=>{const a=parseFloat($('#fAm').value),l=parseFloat($('#fL
 $('#slip').onclick=()=>toast('Payslip saved (preview)');$('#slipW').onclick=()=>toast('Sharing menu opens in the app');
 
 async function loadBankHistory(){
- if(!AUTH)return;try{const rows=await bankRecords();$('#bankHistory').innerHTML=rows.length?'<h3>Bank credits</h3>'+rows.map(x=>'<div class="li"><div><b>'+new Date(x.transaction_date+'T00:00:00').toLocaleDateString('en-IN')+'</b><div class="mut" style="font-size:12px">'+(x.bank_name||'Bank')+' · •••• '+(x.account_last4||'----')+'</div><div class="mut" style="font-size:12px">'+(x.utr_reference||x.description||'')+'</div></div><b>₹'+Number(x.amount).toLocaleString('en-IN')+'</b></div>').join(''):'<p class="mut">No salary credits recorded yet.</p>'}catch(e){$('#bankHistory').textContent='Unable to load bank credits.'}
+ if(!AUTH)return;loadSalaryAccount();try{const rows=await bankRecords();$('#bankHistory').innerHTML=rows.length?'<h3>Bank credits</h3>'+rows.map(x=>'<div class="li"><div><b>'+new Date(x.transaction_date+'T00:00:00').toLocaleDateString('en-IN')+'</b><div class="mut" style="font-size:12px">'+(x.bank_name||'Bank')+' · •••• '+(x.account_last4||'----')+'</div><div class="mut" style="font-size:12px">'+(x.utr_reference||x.description||'')+'</div></div><b>₹'+Number(x.amount).toLocaleString('en-IN')+'</b></div>').join(''):'<p class="mut">No salary credits recorded yet.</p>'}catch(e){$('#bankHistory').textContent='Unable to load bank credits.'}
 }
 $('#bankDate').value=new Date().toISOString().slice(0,10);
 $('#bankSave').onclick=async()=>{
