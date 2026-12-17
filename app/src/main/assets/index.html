@@ -451,9 +451,18 @@ async function loadSalaryAccount(){
  if(!AUTH||!AUTH_USER)return;
  try{
   const rows=await sb('/rest/v1/rider_bank_accounts?select=bank_name,account_number,ifsc_code&user_id=eq.'+encodeURIComponent(AUTH_USER.id)+'&limit=1');
-  if(rows&&rows[0]){$('#salaryAccountNumber').value=rows[0].account_number||'';$('#salaryIfsc').value=rows[0].ifsc_code||'SBIN0010516';if($('#salaryLast4'))$('#salaryLast4').textContent=(rows[0].account_number||'').slice(-4)||'••••';}
-  $('#salaryAccountStatus').textContent=rows&&rows.length?'Bank account loaded securely from your account.':'Review and save your SBI account details.';
- }catch(e){$('#salaryAccountStatus').textContent='Could not load bank account: '+e.message;}
+  if(rows&&rows[0]){
+   $('#salaryAccountNumber').value=rows[0].account_number||'';$('#salaryIfsc').value=rows[0].ifsc_code||'SBIN0010516';
+   if($('#salaryLast4'))$('#salaryLast4').textContent=(rows[0].account_number||'').slice(-4)||'••••';
+   $('#salaryAccountStatus').textContent='SBI account loaded securely from your account.';
+  }else{
+   const account='38646626613',ifsc='SBIN0010516';
+   await sb('/rest/v1/rider_bank_accounts?on_conflict=user_id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,bank_name:'STATE BANK OF INDIA',account_number:account,ifsc_code:ifsc,updated_at:new Date().toISOString()})});
+   $('#salaryAccountNumber').value=account;$('#salaryIfsc').value=ifsc;
+   if($('#salaryLast4'))$('#salaryLast4').textContent=account.slice(-4);
+   $('#salaryAccountStatus').textContent='Your SBI salary account has been saved securely to this login.';
+  }
+ }catch(e){$('#salaryAccountStatus').textContent='Could not load or save bank account: '+e.message;}
 }
 $('#saveSalaryAccount').onclick=async()=>{
  if(!AUTH||!AUTH_USER){toast('Please sign in first');return}
@@ -485,7 +494,7 @@ $('#bankSave').onclick=async()=>{
  const account=($('#salaryAccountNumber').value||'').trim(),bank='STATE BANK OF INDIA',last4=account.slice(-4),date=$('#bankDate').value,amount=Number($('#bankAmount').value),utr=$('#bankUtr').value.trim();
  if(!/^[0-9]{11}$/.test(account)||!date||!(amount>0)||!utr){toast('Save your SBI account first, then enter credit date, amount and UTR');return}
  const b=$('#bankSave');b.disabled=true;
- try{await sb('/rest/v1/salary_bank_transactions',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,transaction_date:date,amount,bank_name:bank,account_last4:last4,utr_reference:utr||null,description:'Salary credit to SBI account'})});$('#bankAmount').value='';$('#bankUtr').value='';$('#bankNote').value='';await loadBankHistory();toast('Salary credit saved to your account')}
+ try{await sb('/rest/v1/salary_bank_transactions',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,transaction_date:date,amount,bank_name:bank,account_last4:last4,utr_reference:utr||null,description:'Salary credit to SBI account'})});$('#bankAmount').value='';$('#bankUtr').value='';await loadBankHistory();toast('Salary credit saved to your account')}
  catch(e){toast(e.message||'Could not save bank credit')}finally{b.disabled=false}
 };
 async function loadTripPhotos(t){
