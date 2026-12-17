@@ -19,6 +19,7 @@ import android.webkit.*
 import android.print.PrintManager
 import android.print.PrintAttributes
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 class MainActivity : Activity() {
  private lateinit var web:WebView
  private var uploadCallback:ValueCallback<Array<Uri>>?=null
