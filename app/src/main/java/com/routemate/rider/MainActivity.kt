@@ -54,9 +54,16 @@ class MainActivity : Activity() {
      clipData=ClipData.newUri(contentResolver,"odometer photo",cameraOutputUri)
      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     }
-    if(i.resolveActivity(packageManager)==null){uploadCallback?.onReceiveValue(null);uploadCallback=null;cameraOutputUri=null;false}
-    else{startActivityForResult(i,43);true}
-   }catch(e:Exception){uploadCallback?.onReceiveValue(null);uploadCallback=null;cameraOutputUri=null;false}
+    startActivityForResult(i,43)
+    true
+   }catch(cameraError:Exception){
+    cameraOutputUri=null
+    try{
+     val fallback=Intent(Intent.ACTION_GET_CONTENT).apply{type="image/*";addCategory(Intent.CATEGORY_OPENABLE)}
+     startActivityForResult(Intent.createChooser(fallback,"Select odometer photo"),44)
+     true
+    }catch(fallbackError:Exception){uploadCallback?.onReceiveValue(null);uploadCallback=null;false}
+   }
   }}
   setContentView(web)
   val filter=IntentFilter(GpsTrackingService.ACTION_LOCATION)
@@ -93,11 +100,11 @@ class MainActivity : Activity() {
  private fun startGpsService(){try{ContextCompat.startForegroundService(this,Intent(this,GpsTrackingService::class.java))}catch(e:Exception){web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Android could not start GPS service.');",null)}}
  override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==41){val fine=ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(fine&&gpsRequested)startGpsService()else web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Precise location permission is required.');",null)}}
  @Deprecated("Deprecated") override fun onActivityResult(r:Int,c:Int,d:Intent?){
-  super.onActivityResult(r,c,d);if(r!=43)return
-  val uri=if(c==RESULT_OK)cameraOutputUri else null
+  super.onActivityResult(r,c,d);if(r!=43&&r!=44)return
+  val uri=if(r==44){if(c==RESULT_OK)d?.data else null}else if(c==RESULT_OK)cameraOutputUri else null
   cameraOutputUri=null
   uploadCallback?.onReceiveValue(if(uri!=null)arrayOf(uri)else null);uploadCallback=null
-  if(uri!=null)runOdometerOcr(uri)
+  if(uri!=null)runOdometerOcr(uri)else if(c!=RESULT_OK)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Camera was cancelled. You can try again.');",null)
  }
  private fun runOdometerOcr(uri:Uri){
   try{
