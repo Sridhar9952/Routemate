@@ -186,7 +186,7 @@ input:focus{border-color:#2453d4;box-shadow:0 0 0 3px rgba(36,83,212,.12)}
 <div class="card" style="background:var(--soft)"><div id="shLink" style="font-weight:700;word-break:break-all;user-select:all"></div></div>
 <div class="grid"><a class="btn" id="shWa" target="_blank" rel="noopener" style="background:#18A957;text-align:center;text-decoration:none;display:block;line-height:22px">WhatsApp</a><a class="btn" id="shSms" style="text-align:center;text-decoration:none;display:block;line-height:22px">Message</a><button class="btn alt" id="shCopy">Copy link</button><button class="btn alt" id="shMore">More apps</button></div>
 <div style="height:10px"></div><button class="btn alt" id="shView">See what they will see</button><p class="mut" style="font-size:12px;margin:10px 0">Preview only: this sample link is not active yet. The real app creates a working link for each trip.</p><button class="btn" id="shDone">Done</button></div></div>
-<div class="ov" id="o-fuel"><div class="sheet"><h2>Add petrol</h2><label>Petrol station</label><div id="fSt" class="tw"></div>
+<div class="ov" id="o-fuel"><div class="sheet"><div class="row sp" style="align-items:center"><h2 style="margin:0">Add petrol</h2><button type="button" class="btn alt sm" id="fClose">Close ✕</button></div><label>Petrol station</label><div id="fSt" class="tw"></div>
 <div class="grid"><div><label for="fAm">Amount paid (₹)</label><input id="fAm" type="text" inputmode="decimal"></div><div><label for="fLi">Litres</label><input id="fLi" type="text" inputmode="decimal"></div></div>
 <label for="fOd">Odometer (km)</label><input id="fOd" type="text" inputmode="numeric">
 <div class="card" style="background:var(--soft);margin:12px 0 0"><div class="row sp"><span>Price</span><b id="fPr">--</b></div></div><div style="height:12px"></div><button class="btn" id="fSave">Save petrol entry</button></div></div>
@@ -277,7 +277,7 @@ async function loginFlow(signup=false){
  try{await initBackend();let a;
  if(signup){a=await authCall('signup',{email,password,data:{full_name:email.split('@')[0]}});if(!a.access_token){$('#authMsg').textContent='Account created. Confirm your email, then sign in.';return}}
  else a=await authCall('token?grant_type=password',{email,password});
- await saveAuth(a);await upsertProfile();await loadSalaryAccount();await loadRemoteTrips();$('#login').style.display='none';startNativeGps();if(S.st!=='idle'){timer=setInterval(tick,1000);toast('Active trip restored from your account.')}$('#authMsg').textContent='Signed in securely.';
+ await saveAuth(a);await upsertProfile();await loadSalaryAccount();await loadRemoteTrips();await loadRemoteFuel();$('#login').style.display='none';startNativeGps();if(S.st!=='idle'){timer=setInterval(tick,1000);toast('Active trip restored from your account.')}$('#authMsg').textContent='Signed in securely.';
  }catch(e){$('#authMsg').textContent=e.message||'Sign-in failed. Check credentials and connection.'}
  finally{$('#signin').disabled=false;$('#signup').disabled=false}
 }
@@ -407,22 +407,49 @@ function rVeh(){$('#cpk').textContent=(PRICE/MIL).toFixed(2);const k=TR.reduce((
  const by={};TR.forEach(t=>by[t.d.toDateString()]=(by[t.d.toDateString()]||0)+t.odo);const mx=Math.max(1,...Object.values(by));
  $('#fuelDays').innerHTML=Object.entries(by).map(([d,k])=>`<div style="margin-top:12px"><div class="row sp"><b>${dt(new Date(d))}</b><span>${k} km · <b>₹${Math.round(k/MIL*PRICE)}</b></span></div><div class="pb"><i style="width:${k/mx*100}%;background:var(--amber)"></i></div></div>`).join('')}
 let PP=new Date().getDate()>15?1:0;
-function rPay(){const now=new Date(),year=now.getFullYear(),month=now.getMonth(),lastDay=new Date(year,month+1,0).getDate(),a=PP?16:1,b=PP?lastDay:15,mine=TR.filter(t=>t.d.getFullYear()===year&&t.d.getMonth()===month&&t.d.getDate()>=a&&t.d.getDate()<=b),days=new Set(mine.map(t=>t.d.getDate())),k=mine.reduce((x,t)=>x+t.odo,0),del=mine.reduce((x,t)=>x+t.del,0),amt='₹'+(days.size*RATE).toLocaleString('en-IN'),payDate=PP?new Date(year,month+1,10):new Date(year,month,25),periodLabel=(PP?'16 – '+b:'1 – 15')+' '+now.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
- $('#pp0').textContent='1 – 15 '+now.toLocaleDateString('en-IN',{month:'short',year:'numeric'});$('#pp1').textContent='16 – '+lastDay+' '+now.toLocaleDateString('en-IN',{month:'short',year:'numeric'});$('#pp0').classList.toggle('on',!PP);$('#pp1').classList.toggle('on',!!PP);$('#pay').textContent=amt;$('#payw').textContent=payDate.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});$('#psp').textContent=periodLabel;
- $('#pd').textContent=days.size;$('#pt').textContent=mine.length;$('#pdl').textContent=del;$('#pdl2').textContent=del;$('#pk').textContent=k+' km';$('#pg').textContent=amt;$('#pg2').textContent=amt;$('#pf').textContent='₹'+Math.round(k/MIL*PRICE);
- $('#cal').innerHTML=Array.from({length:b-a+1},(_,i)=>a+i).map(day=>'<div class="cd'+(days.has(day)?' on':'')+'">'+day+'</div>').join('')}
+function rPay(){
+ const now=new Date(),year=now.getFullYear(),month=now.getMonth(),lastDay=new Date(year,month+1,0).getDate(),a=PP?16:1,b=PP?lastDay:15;
+ const inPeriod=d=>d instanceof Date&&!isNaN(d)&&d.getFullYear()===year&&d.getMonth()===month&&d.getDate()>=a&&d.getDate()<=b;
+ const mine=TR.filter(t=>inPeriod(t.d)),fuelMine=FUEL.filter(x=>inPeriod(x.d)),days=new Set(mine.map(t=>t.d.getDate()));
+ const km=mine.reduce((x,t)=>x+(Number(t.odo)||0),0),del=mine.reduce((x,t)=>x+(Number(t.del)||0),0),gross=days.size*RATE,fuelExpense=fuelMine.reduce((x,f)=>x+(Number(f.am)||0),0),net=gross-fuelExpense;
+ const payDate=PP?new Date(year,month+1,10):new Date(year,month,25),periodLabel=(PP?'16 – '+b:'1 – 15')+' '+now.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+ $('#pp0').textContent='1 – 15 '+now.toLocaleDateString('en-IN',{month:'short',year:'numeric'});$('#pp1').textContent='16 – '+lastDay+' '+now.toLocaleDateString('en-IN',{month:'short',year:'numeric'});$('#pp0').classList.toggle('on',!PP);$('#pp1').classList.toggle('on',!!PP);
+ $('#pay').textContent='₹'+net.toLocaleString('en-IN');$('#payw').textContent=payDate.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});$('#psp').textContent=periodLabel;
+ $('#pd').textContent=days.size;$('#pt').textContent=mine.length;$('#pdl').textContent=del;$('#pdl2').textContent=del;$('#pk').textContent=km.toFixed(1)+' km';$('#pg').textContent='₹'+gross.toLocaleString('en-IN');$('#pg2').textContent='₹'+net.toLocaleString('en-IN');$('#pf').textContent='₹'+fuelExpense.toLocaleString('en-IN',{maximumFractionDigits:2});
+ let box=$('#payFuelBreakdown');if(!box){box=document.createElement('div');box.id='payFuelBreakdown';box.className='card';$('#pay').closest('.card').after(box)}
+ box.innerHTML='<h3>Net payout calculation</h3><dl><dt>Gross duty payout</dt><dd>₹'+gross.toLocaleString('en-IN')+'</dd><dt>Trip odometer distance</dt><dd>'+km.toFixed(1)+' km</dd><dt>Petrol purchased this period</dt><dd>₹'+fuelExpense.toLocaleString('en-IN',{maximumFractionDigits:2})+'</dd><dt>Fuel entries</dt><dd>'+fuelMine.length+'</dd></dl><div class="row sp" style="border-top:2px solid var(--line);padding-top:12px"><b>Net payout</b><b class="big">₹'+net.toLocaleString('en-IN')+'</b></div><p class="mut" style="font-size:11px">Fuel is deducted by purchase date within this salary period. Check all fill-up entries before relying on this estimate.</p>';
+ $('#cal').innerHTML=Array.from({length:b-a+1},(_,i)=>a+i).map(day=>'<div class="cd'+(days.has(day)?' on':'')+'">'+day+'</div>').join('');
+}
 $('#pp0').onclick=()=>{PP=0;rPay()};$('#pp1').onclick=()=>{PP=1;rPay()};
 function rMe(){$('#mT').textContent=TR.length;$('#mK').textContent=TR.reduce((a,t)=>a+t.odo,0);$('#mD').textContent=TR.reduce((a,t)=>a+t.del,0)}
 const ST=['Kris Enterprises · BPCL · Neelankarai','Sri Sakthi Agency · BPCL · Kovilambakkam','M/s Shoba Fuels · HPCL · Nanmangalam','C.K. Chelvan Agencies · IOC · Medavakkam','Vetrivel Agencies · BPCL · Pallikaranai'];
-let FUEL=[],fSel=3; try{localStorage.removeItem('rm_fuel_v1')}catch(e){}
-function rFuel(){const f=FUEL.slice().sort((a,b)=>a.d-b.d),eff=f.slice(1).map((x,i)=>(x.od-f[i].od)/x.li).filter(v=>v>0&&v<120),m=f.filter(x=>x.d.getMonth()===11),paid=m.reduce((a,x)=>a+x.am,0),lit=m.reduce((a,x)=>a+x.li,0);
- $('#fLog').innerHTML=`<div class="grid g3 stat" style="margin:12px 0"><div><b>₹${Math.round(paid)}</b><span>Bought this month</span></div><div><b>${lit.toFixed(1)}</b><span>Litres</span></div><div><b>${eff.length?(eff.reduce((a,b)=>a+b)/eff.length).toFixed(1):'--'}</b><span>Actual km/L</span></div></div>`+f.slice().reverse().map(x=>`<div class="li" style="align-items:flex-start"><div><b>${dt(x.d)} · ${t12(x.d)}</b><div class="mut" style="font-size:13px">${x.st}</div><div class="mut" style="font-size:13px">Odometer ${x.od} km</div></div><div style="text-align:right"><b>₹${x.am}</b><div class="mut" style="font-size:13px">${x.li} L · ₹${(x.am/x.li).toFixed(2)}/L</div></div></div>`).join('')}
+let FUEL=[],fSel=3,fuelBusy=false;
+function rFuel(){
+ const now=new Date(),f=FUEL.slice().sort((a,b)=>a.d-b.d),m=f.filter(x=>x.d.getFullYear()===now.getFullYear()&&x.d.getMonth()===now.getMonth()),paid=m.reduce((a,x)=>a+x.am,0),lit=m.reduce((a,x)=>a+x.li,0);
+ const eff=f.slice(1).map((x,i)=>(x.od-f[i].od)/x.li).filter(v=>v>0&&v<120);
+ $('#fLog').innerHTML='<div class="grid g3 stat" style="margin:12px 0"><div><b>₹'+Math.round(paid)+'</b><span>Bought this month</span></div><div><b>'+lit.toFixed(1)+'</b><span>Litres</span></div><div><b>'+(eff.length?(eff.reduce((a,b)=>a+b)/eff.length).toFixed(1):'--')+'</b><span>Observed km/L*</span></div></div>'+(f.length?f.slice().reverse().map(x=>'<div class="li" style="align-items:flex-start"><div><b>'+dt(x.d)+' · '+t12(x.d)+'</b><div class="mut" style="font-size:13px">'+x.st+'</div><div class="mut" style="font-size:13px">Odometer '+x.od+' km</div></div><div style="text-align:right"><b>₹'+x.am.toFixed(2)+'</b><div class="mut" style="font-size:13px">'+x.li.toFixed(2)+' L · ₹'+(x.am/x.li).toFixed(2)+'/L</div></div></div>').join(''):'<p class="mut">No petrol entries saved yet.</p>')+'<p class="mut" style="font-size:11px">*Mileage is indicative between recorded fill-ups.</p>';
+}
+async function loadRemoteFuel(){
+ if(!AUTH||!AUTH_USER)return;
+ try{const rows=await sb('/rest/v1/fuel_logs?select=id,filled_at,odometer,litres,price_per_litre,total_amount,station,notes&order=filled_at.asc');
+ FUEL=rows.map(x=>({remoteId:x.id,d:new Date(x.filled_at),od:Number(x.odometer||0),li:Number(x.litres||0),am:Number(x.total_amount||Number(x.litres)*Number(x.price_per_litre)),st:x.station||'Petrol station',price:Number(x.price_per_litre||0)}));rFuel();rVeh();rPay();
+ }catch(e){console.error('Fuel history load failed',e);toast('Could not load petrol history: '+e.message)}
+}
 function fChips(){$('#fSt').innerHTML=ST.map((x,i)=>`<button class="chip${i===fSel?' ok':''}" data-i="${i}" style="border:1px solid var(--line);min-height:40px;text-align:left;white-space:normal">${x}</button>`).join('')}
 $('#fSt').onclick=e=>{const b=e.target.closest('button');if(b){fSel=+b.dataset.i;fChips()}};
 function fPrice(){const a=parseFloat($('#fAm').value),l=parseFloat($('#fLi').value);$('#fPr').textContent=a>0&&l>0?'₹'+(a/l).toFixed(2)+' per litre':'--'}
 $('#fAm').oninput=fPrice;$('#fLi').oninput=fPrice;
-$('#addFuel').onclick=()=>{fChips();$('#fAm').value='';$('#fLi').value='';$('#fOd').value=Math.max(0,...TR.map(t=>Number(t.oE)||0),...FUEL.map(x=>Number(x.od)||0));fPrice();ov('o-fuel')};
-$('#fSave').onclick=()=>{const a=parseFloat($('#fAm').value),l=parseFloat($('#fLi').value),o=parseInt($('#fOd').value);if(!(a>0&&l>0&&o>0)){toast('Enter amount, litres and odometer');return}FUEL.push({d:new Date(),st:ST[fSel],am:a,li:l,od:o});ov('o-fuel',false);rFuel();toast('Petrol entry saved')};
+$('#addFuel').onclick=()=>{fChips();$('#fAm').value='';$('#fLi').value='';$('#fOd').value=Math.max(0,...TR.map(t=>Number(t.oE)||0),...FUEL.map(x=>Number(x.od)||0));fPrice();ov('o-fuel')};$('#fClose').onclick=()=>ov('o-fuel',false);$('#o-fuel').addEventListener('click',e=>{if(e.target.id==='o-fuel')ov('o-fuel',false)});
+$('#fSave').onclick=async()=>{
+ const a=Number($('#fAm').value),l=Number($('#fLi').value),o=Number($('#fOd').value),price=a/l;
+ if(!(a>0&&l>0&&o>0&&Number.isFinite(price))){toast('Enter amount, litres and odometer');return}
+ if(!AUTH||!AUTH_USER){toast('Sign in to save petrol entries to your account');return}
+ if(fuelBusy)return;fuelBusy=true;$('#fSave').disabled=true;$('#fSave').textContent='Saving to server…';
+ try{const payload={user_id:AUTH_USER.id,filled_at:new Date().toISOString(),odometer:o,litres:l,price_per_litre:price,total_amount:a,station:ST[fSel]};
+ const rows=await sb('/rest/v1/fuel_logs',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
+ const x=rows[0];FUEL.push({remoteId:x.id,d:new Date(x.filled_at),st:x.station,am:Number(x.total_amount),li:Number(x.litres),od:Number(x.odometer),price:Number(x.price_per_litre)});ov('o-fuel',false);rFuel();rPay();rVeh();toast('Petrol entry saved securely to your account');
+ }catch(e){toast('Petrol save failed: '+e.message)}finally{fuelBusy=false;$('#fSave').disabled=false;$('#fSave').textContent='Save petrol entry'}
+};
 
 async function loadSalaryAccount(){
  if(!AUTH||!AUTH_USER)return;
