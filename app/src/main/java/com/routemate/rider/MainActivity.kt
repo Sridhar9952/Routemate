@@ -7,6 +7,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.MediaStore
+import android.content.ClipData
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.File
 import android.os.Build
 import android.os.Bundle
 import android.webkit.*
@@ -16,6 +22,7 @@ class MainActivity : Activity() {
  private var uploadCallback:ValueCallback<Array<Uri>>?=null
  private var receiverRegistered=false
  private var gpsRequested=false
+ private var cameraOutputUri:Uri?=null
  private val gpsReceiver=object:BroadcastReceiver(){
   override fun onReceive(context:Context?,intent:Intent?){
    if(!::web.isInitialized)return
@@ -35,7 +42,18 @@ class MainActivity : Activity() {
   web.addJavascriptInterface(Bridge(),"RouteMate");web.webViewClient=WebViewClient()
   web.webChromeClient=object:WebChromeClient(){override fun onShowFileChooser(v:WebView?,cb:ValueCallback<Array<Uri>>?,p:FileChooserParams?):Boolean{
    uploadCallback?.onReceiveValue(null);uploadCallback=cb
-   return try{val i=Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);if(i.resolveActivity(packageManager)==null){uploadCallback?.onReceiveValue(null);uploadCallback=null;false}else{startActivityForResult(i,43);true}}catch(e:Exception){uploadCallback?.onReceiveValue(null);uploadCallback=null;false}
+   return try{
+    val dir=File(cacheDir,"camera").apply{mkdirs()}
+    val image=File(dir,"odometer_${System.currentTimeMillis()}.jpg")
+    cameraOutputUri=FileProvider.getUriForFile(this@MainActivity,packageName+".fileprovider",image)
+    val i=Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply{
+     putExtra(MediaStore.EXTRA_OUTPUT,cameraOutputUri)
+     clipData=ClipData.newUri(contentResolver,"odometer photo",cameraOutputUri)
+     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    }
+    if(i.resolveActivity(packageManager)==null){uploadCallback?.onReceiveValue(null);uploadCallback=null;cameraOutputUri=null;false}
+    else{startActivityForResult(i,43);true}
+   }catch(e:Exception){uploadCallback?.onReceiveValue(null);uploadCallback=null;cameraOutputUri=null;false}
   }}
   setContentView(web)
   val filter=IntentFilter(GpsTrackingService.ACTION_LOCATION)
@@ -50,7 +68,30 @@ class MainActivity : Activity() {
  }
  private fun startGpsService(){try{ContextCompat.startForegroundService(this,Intent(this,GpsTrackingService::class.java))}catch(e:Exception){web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Android could not start GPS service.');",null)}}
  override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==41){val fine=ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(fine&&gpsRequested)startGpsService()else web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Precise location permission is required.');",null)}}
- @Deprecated("Deprecated") override fun onActivityResult(r:Int,c:Int,d:Intent?){super.onActivityResult(r,c,d);if(r!=43)return;if(c!=RESULT_OK){uploadCallback?.onReceiveValue(null);uploadCallback=null;return};try{val bitmap=d?.extras?.get("data") as? android.graphics.Bitmap?:throw IllegalStateException();val dir=java.io.File(cacheDir,"camera").apply{mkdirs()};val file=java.io.File(dir,"odo_${System.currentTimeMillis()}.jpg");java.io.FileOutputStream(file).use{bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,92,it)};val uri=androidx.core.content.FileProvider.getUriForFile(this,packageName+".fileprovider",file);uploadCallback?.onReceiveValue(arrayOf(uri))}catch(e:Exception){uploadCallback?.onReceiveValue(null)}finally{uploadCallback=null}}
+ @Deprecated("Deprecated") override fun onActivityResult(r:Int,c:Int,d:Intent?){
+  super.onActivityResult(r,c,d);if(r!=43)return
+  val uri=if(c==RESULT_OK)cameraOutputUri else null
+  cameraOutputUri=null
+  uploadCallback?.onReceiveValue(if(uri!=null)arrayOf(uri)else null);uploadCallback=null
+  if(uri!=null)runOdometerOcr(uri)
+ }
+ private fun runOdometerOcr(uri:Uri){
+  try{
+   val image=InputImage.fromFilePath(this,uri)
+   val recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+   recognizer.process(image)
+    .addOnSuccessListener { result ->
+     val text=org.json.JSONObject.quote(result.text)
+     runOnUiThread { if(::web.isInitialized)web.evaluateJavascript("window.onNativeOdometerRead&&window.onNativeOdometerRead($text);",null) }
+    }
+    .addOnFailureListener { err ->
+     runOnUiThread { if(::web.isInitialized)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Could not read the odometer. Enter the value manually.');",null) }
+    }
+    .addOnCompleteListener { recognizer.close() }
+  }catch(e:Exception){
+   if(::web.isInitialized)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Could not process odometer photo. Enter the value manually.');",null)
+  }
+ }
  override fun onDestroy(){if(receiverRegistered)try{unregisterReceiver(gpsReceiver)}catch(e:Exception){};if(::web.isInitialized){web.removeJavascriptInterface("RouteMate");web.stopLoading();web.destroy()};super.onDestroy()}
  @Deprecated("Deprecated") override fun onBackPressed(){if(::web.isInitialized&&web.canGoBack())web.goBack()else super.onBackPressed()}
 }
