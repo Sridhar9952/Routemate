@@ -44,7 +44,7 @@ class MainActivity : Activity() {
   web.loadUrl("file:///android_asset/index.html")
  }
  inner class Bridge{
-  @JavascriptInterface fun startGps(){runOnUiThread{gpsRequested=true;val fine=ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(!fine)requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),41)else startGpsService()}}
+  @JavascriptInterface fun startGps(){runOnUiThread{gpsRequested=true;val fine=ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(!fine){val requested=mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requested.add(Manifest.permission.POST_NOTIFICATIONS);requestPermissions(requested.toTypedArray(),41)}else{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),42);startGpsService()}}}
   @JavascriptInterface fun stopGps(){runOnUiThread{gpsRequested=false;stopService(Intent(this@MainActivity,GpsTrackingService::class.java))}}
   @JavascriptInterface fun shareTrip(message:String){runOnUiThread{try{val i=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,message)};startActivity(Intent.createChooser(i,"Share trip"))}catch(e:Exception){}}}
  }
