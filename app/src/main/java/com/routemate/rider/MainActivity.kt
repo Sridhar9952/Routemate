@@ -45,25 +45,8 @@ class MainActivity : Activity() {
   web.addJavascriptInterface(Bridge(),"RouteMate");web.webViewClient=WebViewClient()
   web.webChromeClient=object:WebChromeClient(){override fun onShowFileChooser(v:WebView?,cb:ValueCallback<Array<Uri>>?,p:FileChooserParams?):Boolean{
    uploadCallback?.onReceiveValue(null);uploadCallback=cb
-   return try{
-    val dir=File(cacheDir,"camera").apply{mkdirs()}
-    val image=File(dir,"odometer_${System.currentTimeMillis()}.jpg")
-    cameraOutputUri=FileProvider.getUriForFile(this@MainActivity,packageName+".fileprovider",image)
-    val i=Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply{
-     putExtra(MediaStore.EXTRA_OUTPUT,cameraOutputUri)
-     clipData=ClipData.newUri(contentResolver,"odometer photo",cameraOutputUri)
-     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-    }
-    startActivityForResult(i,43)
-    true
-   }catch(cameraError:Exception){
-    cameraOutputUri=null
-    try{
-     val fallback=Intent(Intent.ACTION_GET_CONTENT).apply{type="image/*";addCategory(Intent.CATEGORY_OPENABLE)}
-     startActivityForResult(Intent.createChooser(fallback,"Select odometer photo"),44)
-     true
-    }catch(fallbackError:Exception){uploadCallback?.onReceiveValue(null);uploadCallback=null;false}
-   }
+   return try{startActivityForResult(Intent(this@MainActivity,OdometerCameraActivity::class.java),43);true}
+   catch(e:Exception){uploadCallback?.onReceiveValue(null);uploadCallback=null;false}
   }}
   setContentView(web)
   val filter=IntentFilter(GpsTrackingService.ACTION_LOCATION)
@@ -100,11 +83,11 @@ class MainActivity : Activity() {
  private fun startGpsService(){try{ContextCompat.startForegroundService(this,Intent(this,GpsTrackingService::class.java))}catch(e:Exception){web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Android could not start GPS service.');",null)}}
  override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==41){val fine=ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(fine&&gpsRequested)startGpsService()else web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Precise location permission is required.');",null)}}
  @Deprecated("Deprecated") override fun onActivityResult(r:Int,c:Int,d:Intent?){
-  super.onActivityResult(r,c,d);if(r!=43&&r!=44)return
-  val uri=if(r==44){if(c==RESULT_OK)d?.data else null}else if(c==RESULT_OK)cameraOutputUri else null
-  cameraOutputUri=null
+  super.onActivityResult(r,c,d)
+  if(r!=43&&r!=44)return
+  val uri=if(c==RESULT_OK){if(r==44)d?.data else d?.data}else null
   uploadCallback?.onReceiveValue(if(uri!=null)arrayOf(uri)else null);uploadCallback=null
-  if(uri!=null)runOdometerOcr(uri)else if(c!=RESULT_OK)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Camera was cancelled. You can try again.');",null)
+  if(uri!=null)runOdometerOcr(uri)else if(::web.isInitialized)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Camera was cancelled. Please try again.');",null)
  }
  private fun runOdometerOcr(uri:Uri){
   try{
