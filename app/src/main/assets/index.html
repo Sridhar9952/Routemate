@@ -447,32 +447,28 @@ $('#fSave').onclick=async()=>{
  }catch(e){toast('Petrol save failed: '+e.message)}finally{fuelBusy=false;$('#fSave').disabled=false;$('#fSave').textContent='Save petrol entry'}
 };
 
-async function loadSalaryAccount(){
+async async function loadSalaryAccount(){
  if(!AUTH||!AUTH_USER)return;
  try{
   const rows=await sb('/rest/v1/rider_bank_accounts?select=bank_name,account_number,ifsc_code&user_id=eq.'+encodeURIComponent(AUTH_USER.id)+'&limit=1');
-  if(rows&&rows[0]){
-   $('#salaryAccountNumber').value=rows[0].account_number||'';$('#salaryIfsc').value=rows[0].ifsc_code||'SBIN0010516';
-   if($('#salaryLast4'))$('#salaryLast4').textContent=(rows[0].account_number||'').slice(-4)||'••••';
-   $('#salaryAccountStatus').textContent='SBI account loaded securely from your account.';
-  }else{
-   const account='38646626613',ifsc='SBIN0010516';
-   await sb('/rest/v1/rider_bank_accounts?on_conflict=user_id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,bank_name:'STATE BANK OF INDIA',account_number:account,ifsc_code:ifsc,updated_at:new Date().toISOString()})});
-   $('#salaryAccountNumber').value=account;$('#salaryIfsc').value=ifsc;
-   if($('#salaryLast4'))$('#salaryLast4').textContent=account.slice(-4);
-   $('#salaryAccountStatus').textContent='Your SBI salary account has been saved securely to this login.';
-  }
- }catch(e){$('#salaryAccountStatus').textContent='Could not load or save bank account: '+e.message;}
+  const saved=rows&&rows[0]?rows[0]:null;
+  $('#salaryAccountNumber').value=saved?.account_number||'';
+  $('#salaryIfsc').value=saved?.ifsc_code||'';
+  if($('#salaryLast4'))$('#salaryLast4').textContent=saved?.account_number?String(saved.account_number).slice(-4):'Not set';
+  $('#salaryAccountStatus').textContent=saved?'Bank details loaded securely for this account.':'No bank details saved. Enter your own account number and IFSC, then save.';
+ }catch(e){$('#salaryAccountStatus').textContent='Could not load bank details: '+e.message;}
 }
 $('#saveSalaryAccount').onclick=async()=>{
  if(!AUTH||!AUTH_USER){toast('Please sign in first');return}
- const account=$('#salaryAccountNumber').value.replace(/\\s/g,''),ifsc=$('#salaryIfsc').value.trim().toUpperCase();
- if(!/^\\d{9,18}$/.test(account)||! /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)){toast('Check account number and IFSC code');return}
+ const account=$('#salaryAccountNumber').value.replace(/\s/g,''),ifsc=$('#salaryIfsc').value.trim().toUpperCase();
+ if(!/^\d{9,18}$/.test(account)||! /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)){toast('Enter a valid account number and IFSC code');return}
  const b=$('#saveSalaryAccount');b.disabled=true;
  try{
-  await sb('/rest/v1/rider_bank_accounts?on_conflict=user_id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,bank_name:'STATE BANK OF INDIA',account_number:account,ifsc_code:ifsc,updated_at:new Date().toISOString()})});
-  $('#salaryAccountStatus').textContent='SBI account saved securely to your signed-in account.';if($('#salaryLast4'))$('#salaryLast4').textContent=account.slice(-4);toast('SBI account saved');
- }catch(e){$('#salaryAccountStatus').textContent='Save failed: '+e.message;toast('Could not save SBI account')}
+  await sb('/rest/v1/rider_bank_accounts?on_conflict=user_id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,account_number:account,ifsc_code:ifsc,updated_at:new Date().toISOString()})});
+  $('#salaryAccountStatus').textContent='Bank details saved securely to your signed-in account.';
+  if($('#salaryLast4'))$('#salaryLast4').textContent=account.slice(-4);
+  toast('Bank details saved');
+ }catch(e){$('#salaryAccountStatus').textContent='Save failed: '+e.message;toast('Could not save bank details')}
  finally{b.disabled=false}
 };
 function buildPayslipHtml(){
