@@ -26,22 +26,33 @@ class GpsTrackingService : Service(), LocationListener {
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         createNotificationChannel()
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >=  Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        } else startForeground(NOTIFICATION_ID, notification)
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        else startForeground(NOTIFICATION_ID, notification)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return try {
+            if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                stopSelf(); return START_NOT_STICKY
+            }
+            if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                sendGpsStatus("Phone GPS is switched off.")
+                stopSelf(); return START_NOT_STICKY
+            }
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, this)
+            locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { onLocationChanged(it) }
             START_STICKY
         } catch (_: SecurityException) {
-            stopSelf()
-            START_NOT_STICKY
+            sendGpsStatus("Location permission denied.")
+            stopSelf(); START_NOT_STICKY
         } catch (_: IllegalArgumentException) {
-            stopSelf()
-            START_NOT_STICKY
+            sendGpsStatus("GPS provider is unavailable.")
+            stopSelf(); START_NOT_STICKY
         }
+    }
+
+    private fun sendGpsStatus(message: String) {
+        sendBroadcast(Intent(ACTION_LOCATION).setPackage(packageName).putExtra("error", message))
     }
 
     private fun createNotificationChannel() {
@@ -55,7 +66,7 @@ class GpsTrackingService : Service(), LocationListener {
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle("RouteMate Rider")
-            .setContentText("Trip location tracking is active")
+            .setContentText("Trip GPS tracking is active")
             .setOngoing(true)
             .build()
 
@@ -75,5 +86,4 @@ class GpsTrackingService : Service(), LocationListener {
         try { locationManager.removeUpdates(this) } catch (_: Exception) {}
         super.onDestroy()
     }
-    private val Q = 29
 }
