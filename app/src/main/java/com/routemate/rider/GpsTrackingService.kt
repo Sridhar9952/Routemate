@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.location.Location
@@ -63,9 +64,19 @@ class GpsTrackingService : Service(), LocationListener {
         }
     }
 
-    private fun buildNotification(): Notification =
-        NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun buildNotification(): Notification {
+        val openApp = Intent(this, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(
+            this, 0, openApp,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentIntent(contentIntent)
             .setContentTitle("Run sheet open")
             .setContentText("RouteMate is tracking trip location until the run sheet is closed")
             .setStyle(NotificationCompat.BigTextStyle().bigText("Run sheet open · GPS tracking is active. Location tracking continues until the trip is ended in RouteMate Rider."))
@@ -73,6 +84,7 @@ class GpsTrackingService : Service(), LocationListener {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
+    }
 
     override fun onLocationChanged(location: Location) {
         val update = Intent(ACTION_LOCATION).setPackage(packageName).apply {
