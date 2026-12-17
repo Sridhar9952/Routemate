@@ -147,7 +147,7 @@ input:focus{border-color:#2453d4;box-shadow:0 0 0 3px rgba(36,83,212,.12)}
  <div class="card hero"><div class="row sp"><div><div style="opacity:.75">Estimated pay</div><div class="big" id="pay">₹0</div></div><div style="text-align:right"><div style="opacity:.75;font-size:13px">Paid on</div><b id="payw"></b></div></div><div class="row" style="margin-top:16px"><button class="tab" id="pp0">1 – 15 Dec</button><button class="tab" id="pp1">16 – 31 Dec</button></div></div>
  <div class="grid g3"><div class="card stat"><b id="pd">0</b><span>Duty days</span></div><div class="card stat"><b id="pt">0</b><span>Trips</span></div><div class="card stat"><b id="pdl">0</b><span>Delivered</span></div></div>
  <div class="card"><h3>Duty days</h3><div class="cal" id="cal"></div><div class="mut" style="font-size:12px;margin-top:8px">Green days are marked present.</div></div>
- <div class="card"><h3>Salary credited to bank</h3><p class="mut" style="font-size:12px">Record salary deposits received in your bank account. Only the last four account digits are stored here.</p>
+ <div class="card" id="salaryAccountCard"><div class="row sp" style="align-items:center"><div class="row"><div class="lg" style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:5px"><svg viewBox="0 0 64 64" width="42" height="42" aria-label="State Bank of India logo"><circle cx="32" cy="32" r="27" fill="white" stroke="#1685c7" stroke-width="3"/><path d="M12 32h40M32 12v9m0 22v9" stroke="#1685c7" stroke-width="3"/><circle cx="32" cy="32" r="8" fill="none" stroke="#1685c7" stroke-width="3"/></svg></div><div><b>STATE BANK OF INDIA</b><div class="mut" style="font-size:12px">Salary account</div></div></div><span class="chip ok">SBI</span></div><label for="salaryAccountNumber">Account number</label><input id="salaryAccountNumber" type="text" inputmode="numeric" autocomplete="off" value="38646626613"><label for="salaryIfsc">IFSC code</label><input id="salaryIfsc" type="text" autocapitalize="characters" value="SBIN0010516"><button class="btn" id="saveSalaryAccount" style="margin-top:12px">Save bank account</button><p class="mut" id="salaryAccountStatus" style="font-size:12px">Private to your signed-in account. Not included in public source code.</p></div><div class="card"><h3>Salary credited to bank</h3><p class="mut" style="font-size:12px">Record salary deposits received in your bank account. Only the last four account digits are stored here.</p>
 <label for="bankName">Bank name</label><input id="bankName" type="text" placeholder="Bank name">
 <label for="bankLast4">Account last 4 digits</label><input id="bankLast4" type="text" inputmode="numeric" maxlength="4" placeholder="1234">
 <label for="bankDate">Credit date</label><input id="bankDate" type="date">
@@ -277,12 +277,12 @@ async function loginFlow(signup=false){
  try{await initBackend();let a;
  if(signup){a=await authCall('signup',{email,password,data:{full_name:email.split('@')[0]}});if(!a.access_token){$('#authMsg').textContent='Account created. Confirm your email, then sign in.';return}}
  else a=await authCall('token?grant_type=password',{email,password});
- await saveAuth(a);await upsertProfile();await loadRemoteTrips();$('#login').style.display='none';startNativeGps();if(S.st!=='idle'){timer=setInterval(tick,1000);toast('Active trip restored from your account.')}$('#authMsg').textContent='Signed in securely.';
+ await saveAuth(a);await upsertProfile();await loadSalaryAccount();await loadRemoteTrips();$('#login').style.display='none';startNativeGps();if(S.st!=='idle'){timer=setInterval(tick,1000);toast('Active trip restored from your account.')}$('#authMsg').textContent='Signed in securely.';
  }catch(e){$('#authMsg').textContent=e.message||'Sign-in failed. Check credentials and connection.'}
  finally{$('#signin').disabled=false;$('#signup').disabled=false}
 }
 $('#signin').onclick=()=>loginFlow(false);$('#signup').onclick=()=>loginFlow(true);
-setTimeout(async()=>{$('#splash').style.display='none';try{await initBackend();if(await restoreAuth()){await loadRemoteTrips();$('#login').style.display='none';startNativeGps();if(S.st!=='idle')timer=setInterval(tick,1000)}else $('#login').style.display='flex'}catch(e){$('#login').style.display='flex'}},250);
+setTimeout(async()=>{$('#splash').style.display='none';try{await initBackend();if(await restoreAuth()){await loadSalaryAccount();await loadRemoteTrips();$('#login').style.display='none';startNativeGps();if(S.st!=='idle')timer=setInterval(tick,1000)}else $('#login').style.display='flex'}catch(e){$('#login').style.display='flex'}},250);
 $('#out').onclick=async()=>{try{if(AUTH)await fetch(SB.supabaseUrl+'/auth/v1/logout',{method:'POST',headers:authHeaders()})}catch(e){}AUTH=null;AUTH_USER=null;localStorage.removeItem(sessionKey);stopNativeGps();$('#login').style.display='flex'};
 /* flow */
 function rHome(){const idle=S.st==='idle';$('#idle').style.display=idle?'block':'none';$('#trip').style.display=idle?'none':'block';
@@ -423,7 +423,35 @@ function fPrice(){const a=parseFloat($('#fAm').value),l=parseFloat($('#fLi').val
 $('#fAm').oninput=fPrice;$('#fLi').oninput=fPrice;
 $('#addFuel').onclick=()=>{fChips();$('#fAm').value='';$('#fLi').value='';$('#fOd').value=Math.max(0,...TR.map(t=>Number(t.oE)||0),...FUEL.map(x=>Number(x.od)||0));fPrice();ov('o-fuel')};
 $('#fSave').onclick=()=>{const a=parseFloat($('#fAm').value),l=parseFloat($('#fLi').value),o=parseInt($('#fOd').value);if(!(a>0&&l>0&&o>0)){toast('Enter amount, litres and odometer');return}FUEL.push({d:new Date(),st:ST[fSel],am:a,li:l,od:o});ov('o-fuel',false);rFuel();toast('Petrol entry saved')};
-$('#slip').onclick=()=>toast('Payslip saved (preview)');$('#slipW').onclick=()=>toast('Sharing menu opens in the app');
+
+async function loadSalaryAccount(){
+ if(!AUTH||!AUTH_USER)return;
+ try{
+  const rows=await sb('/rest/v1/rider_bank_accounts?select=bank_name,account_number,ifsc_code&user_id=eq.'+encodeURIComponent(AUTH_USER.id)+'&limit=1');
+  if(rows&&rows[0]){$('#salaryAccountNumber').value=rows[0].account_number||'';$('#salaryIfsc').value=rows[0].ifsc_code||'SBIN0010516';}
+  $('#salaryAccountStatus').textContent=rows&&rows.length?'Bank account loaded securely from your account.':'Review and save your SBI account details.';
+ }catch(e){$('#salaryAccountStatus').textContent='Could not load bank account: '+e.message;}
+}
+$('#saveSalaryAccount').onclick=async()=>{
+ if(!AUTH||!AUTH_USER){toast('Please sign in first');return}
+ const account=$('#salaryAccountNumber').value.replace(/\\s/g,''),ifsc=$('#salaryIfsc').value.trim().toUpperCase();
+ if(!/^\\d{9,18}$/.test(account)||! /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)){toast('Check account number and IFSC code');return}
+ const b=$('#saveSalaryAccount');b.disabled=true;
+ try{
+  await sb('/rest/v1/rider_bank_accounts?on_conflict=user_id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,bank_name:'STATE BANK OF INDIA',account_number:account,ifsc_code:ifsc,updated_at:new Date().toISOString()})});
+  $('#salaryAccountStatus').textContent='SBI account saved securely to your signed-in account.';toast('SBI account saved');
+ }catch(e){$('#salaryAccountStatus').textContent='Save failed: '+e.message;toast('Could not save SBI account')}
+ finally{b.disabled=false}
+};
+function buildPayslipHtml(){
+ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const val=id=>$('#'+id)?.textContent||'';
+ const account=($('#salaryAccountNumber')?.value||'').trim(),ifsc=($('#salaryIfsc')?.value||'').trim();
+ return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Arial,sans-serif;color:#10234a;padding:28px}.head{background:#0b1f4b;color:white;padding:22px;border-radius:14px}.brand{font-size:24px;font-weight:800}small,.mut{color:#68738b}table{width:100%;border-collapse:collapse;margin-top:22px}td{padding:13px 8px;border-bottom:1px solid #dfe5ef}td:last-child{text-align:right;font-weight:700}.total{font-size:22px;color:#07865f}.foot{margin-top:34px;border-top:1px solid #dfe5ef;padding-top:12px;font-size:11px;color:#68738b}</style></head><body><div class="head"><div class="brand">RouteMate Rider</div><div>Salary Payslip · '+esc(val('psp'))+'</div></div><h2>V. Sridhar</h2><p class="mut">Rider ID: RIDER-0001 · Vehicle: TN14AS8286</p><table><tr><td>Salary period</td><td>'+esc(val('psp'))+'</td></tr><tr><td>Duty days</td><td>'+esc(val('pd'))+'</td></tr><tr><td>Trips completed</td><td>'+esc(val('pt'))+'</td></tr><tr><td>Parcels delivered</td><td>'+esc(val('pdl2'))+'</td></tr><tr><td>Distance</td><td>'+esc(val('pk'))+'</td></tr><tr><td>Estimated fuel cost</td><td>'+esc(val('pf'))+'</td></tr><tr><td>Scheduled payment date</td><td>'+esc(val('payw'))+'</td></tr><tr><td class="total">Total payable</td><td class="total">'+esc(val('pg2'))+'</td></tr></table><h3>Salary bank account</h3><p>STATE BANK OF INDIA<br>Account: '+(account?'••••'+esc(account.slice(-4)):'Not saved')+'<br>IFSC: '+esc(ifsc)+'</p><div class="foot">Generated by RouteMate Rider from recorded trip data. This is an app-generated statement, not an employer-issued salary certificate.</div></body></html>';
+}
+$('#slip').onclick=()=>{if(window.RouteMate&&RouteMate.printPayslip){RouteMate.printPayslip(buildPayslipHtml())}else toast('Android PDF print service unavailable')};
+$('#slipW').onclick=()=>{const html=buildPayslipHtml();if(window.RouteMate&&RouteMate.printPayslip)RouteMate.printPayslip(html);else toast('PDF service unavailable')};
+
 
 async function loadBankHistory(){
  if(!AUTH)return;loadSalaryAccount();try{const rows=await bankRecords();$('#bankHistory').innerHTML=rows.length?'<h3>Bank credits</h3>'+rows.map(x=>'<div class="li"><div><b>'+new Date(x.transaction_date+'T00:00:00').toLocaleDateString('en-IN')+'</b><div class="mut" style="font-size:12px">'+(x.bank_name||'Bank')+' · •••• '+(x.account_last4||'----')+'</div><div class="mut" style="font-size:12px">'+(x.utr_reference||x.description||'')+'</div></div><b>₹'+Number(x.amount).toLocaleString('en-IN')+'</b></div>').join(''):'<p class="mut">No salary credits recorded yet.</p>'}catch(e){$('#bankHistory').textContent='Unable to load bank credits.'}
