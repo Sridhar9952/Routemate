@@ -447,7 +447,7 @@ $('#fSave').onclick=async()=>{
  }catch(e){toast('Petrol save failed: '+e.message)}finally{fuelBusy=false;$('#fSave').disabled=false;$('#fSave').textContent='Save petrol entry'}
 };
 
-async async function loadSalaryAccount(){
+async function loadSalaryAccount(){
  if(!AUTH||!AUTH_USER)return;
  try{
   const rows=await sb('/rest/v1/rider_bank_accounts?select=bank_name,account_number,ifsc_code&user_id=eq.'+encodeURIComponent(AUTH_USER.id)+'&limit=1');
