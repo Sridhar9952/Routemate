@@ -106,7 +106,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:8px 0 0}dt{co
    <div class="row sp" style="margin-top:14px"><div><div class="km" id="km">0.00</div><div style="opacity:.75">km by GPS</div></div>
    <div style="text-align:center"><svg class="gauge" viewBox="0 0 150 96" role="img" aria-label="Speed"><path d="M15 85A60 60 0 0 1 135 85" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="12" stroke-linecap="round"/><path id="arc" d="M15 85A60 60 0 0 1 135 85" fill="none" stroke="#4ADE9C" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/><text x="75" y="76" text-anchor="middle" fill="#fff" font-size="30" font-weight="800" id="spd">0</text><text x="75" y="92" text-anchor="middle" fill="#fff" opacity=".7" font-size="11">km/h</text></svg></div></div>
    <div class="steps" id="steps"></div><div id="stg" style="margin-top:8px;font-weight:600"></div></div>
-  <div class="card" id="nx"><div class="row sp"><h3 id="nxT">Heading to Medavakkam DC</h3><span class="chip" id="nxC">--</span></div><div class="mut" style="font-size:13px;margin-top:2px">DC 12.916942, 80.170093 · arrival is marked within 10 m</div><div class="pb" style="height:10px;margin-top:12px"><i id="nxB" style="width:0;background:var(--blue)"></i></div><div class="row sp" style="margin-top:6px"><span class="mut" id="nxL"></span><b id="nxE"></b></div></div>
+  <div class="card" id="nx"><div class="row sp"><h3 id="nxT">Heading to Medavakkam DC</h3><span class="chip" id="nxC">--</span></div><div class="mut" style="font-size:13px;margin-top:2px">Dispatch Center geofence · automatic arrival within 250 m</div><div class="pb" style="height:10px;margin-top:12px"><i id="nxB" style="width:0;background:var(--blue)"></i></div><div class="row sp" style="margin-top:6px"><span class="mut" id="nxL"></span><b id="nxE"></b></div></div>
   <button class="btn" id="shTop" style="background:var(--green);margin-bottom:12px">Share this trip with someone</button>
   <div class="grid g3"><div class="card stat"><b id="dur">0:00</b><span>Duty time</span></div><div class="card stat"><b id="mx">0</b><span>Top km/h</span></div><div class="card stat"><b id="av">0</b><span>Avg km/h</span></div></div>
   <div class="card"><div class="row sp"><h3>Route</h3><button class="btn alt sm" id="shareBtn">Share live trip</button></div><svg class="map" viewBox="0 0 300 150" id="map1" style="margin-top:10px"></svg>
@@ -218,23 +218,40 @@ let nativeGps=window.__rmRestoreGps||null,lastGpsPoint=window.__rmRestorePoint||
 function startNativeGps(){if(window.RouteMate&&RouteMate.startGps)RouteMate.startGps();else toast('Native GPS bridge unavailable')};
 window.onNativeGpsError=(m)=>{toast(m);$('#nxT').textContent=m};
 function stopNativeGps(){if(window.RouteMate&&RouteMate.stopGps)RouteMate.stopGps()}
+const DC_LOCATION={lat:12.916942,lon:80.170093};
+const DC_ARRIVAL_RADIUS_METERS=250;
 let dcInsideCount=0,dcArrivalHandled=false;
 function distanceMeters(a,b,c,d){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(c-a),dn=rad(d-b),q=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q))}
-window.onNativeLocation=(lat,lon,accuracy,speed,ts)=>{if(!Number.isFinite(lat)||!Number.isFinite(lon)||accuracy>50)return;const now=Number(ts)||Date.now();nativeGps={lat,lon,accuracy,speed:Math.max(0,Number(speed)||0),time:now};if(S.st!=='idle'&&S.st!=='done'){
- if(lastGpsPoint){const meters=distanceMeters(lastGpsPoint.lat,lastGpsPoint.lon,lat,lon),elapsed=(now-lastGpsPoint.time)/1000;if(meters>=2&&meters<=Math.max(100,Math.max(1,elapsed)*45)){const km=meters/1000;S.km+=km;if(S.st==='toDC')S.lg[0]+=km;else if(S.st==='deliv')S.lg[2]+=km}}
- lastGpsPoint={lat,lon,time:now};S.sp=Math.round(nativeGps.speed*3.6);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=accuracy;
- if(S.st==='toDC'){
-  const dcDistance=distanceMeters(lat,lon,12.916942,80.170093);
-  if(dcDistance<=100&&accuracy<=35)dcInsideCount++;else dcInsideCount=0;
-  if(dcInsideCount>=3&&!dcArrivalHandled){
-   dcArrivalHandled=true;S.st='atDC';S.tA=now;S.dcArrivalDistance=Math.round(dcDistance);persistRM();stageUI();toast('Arrived at Dispatch Center. Parcel collection is ready.');openParc();
+function markDcArrival(now,dcDistance){
+ if(S.st!=='toDC'||dcArrivalHandled)return;
+ dcArrivalHandled=true;S.st='atDC';S.tA=now;S.dcArrivalDistance=Math.round(dcDistance);
+ persistRM();stageUI();toast('Arrived at Dispatch Center. Parcel collection is ready.');
+ openParc();
+}
+window.onNativeLocation=(lat,lon,accuracy,speed,ts)=>{
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(accuracy)||accuracy>100)return;
+ const now=Number(ts)||Date.now();
+ nativeGps={lat,lon,accuracy,speed:Math.max(0,Number(speed)||0),time:now};
+ if(S.st!=='idle'&&S.st!=='done'){
+  if(lastGpsPoint){
+   const meters=distanceMeters(lastGpsPoint.lat,lastGpsPoint.lon,lat,lon),elapsed=(now-lastGpsPoint.time)/1000;
+   if(accuracy<=50&&meters>=2&&meters<=Math.max(100,Math.max(1,elapsed)*45)){
+    const km=meters/1000;S.km+=km;if(S.st==='toDC')S.lg[0]+=km;else if(S.st==='deliv')S.lg[2]+=km;
+   }
   }
+  lastGpsPoint={lat,lon,time:now};S.sp=Math.round(nativeGps.speed*3.6);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=accuracy;
+  if(S.st==='toDC'){
+   const dcDistance=distanceMeters(lat,lon,DC_LOCATION.lat,DC_LOCATION.lon);
+   S.dcDistanceMeters=Math.round(dcDistance);
+   if(dcDistance<=DC_ARRIVAL_RADIUS_METERS)dcInsideCount++;else dcInsideCount=0;
+   if(dcInsideCount>=2)markDcArrival(now,dcDistance);
+  }
+  persistRM();renderGpsStats();if(S.st==='toDC')nxu();
  }
- persistRM();renderGpsStats()
-}};
+};
 function renderGpsStats(){const elapsed=Math.max(0,(Date.now()-S.t0)/1000),hours=elapsed/3600;$('#km').textContent=f2(S.km);$('#spd').textContent=S.sp;$('#arc').setAttribute('stroke-dasharray',Math.min(100,S.sp/60*100)+' 100');$('#dur').textContent=Math.floor(elapsed/3600)+':'+String(Math.floor(elapsed/60%60)).padStart(2,'0');$('#mx').textContent=S.mx;$('#av').textContent=hours>0?Math.round(S.km/hours):0;[0,1,2].forEach(i=>$('#l'+i).textContent=S.lg[i].toFixed(1));nxu()}
 function tick(){if(S.st==='idle')return;renderGpsStats();if(!nativeGps)$('#nxT').textContent='Waiting for phone GPS signal';}
-function nxu(){const rem=Math.max(0,(PLAN[0]-S.lg[0])*1000),m=x=>x>=1000?(x/1000).toFixed(1)+' km':Math.round(x)+' m',tot=PLAN[0]+PLAN[1],left=Math.max(0,tot-S.lg[0]-S.lg[1]),sp=Math.max(S.sp,20),eta=k=>t12(new Date(Date.now()+k/sp*3600000));let T,C,B,L,E;
+function nxu(){const rem=Number.isFinite(S.dcDistanceMeters)?S.dcDistanceMeters:Math.max(0,(PLAN[0]-S.lg[0])*1000),m=x=>x>=1000?(x/1000).toFixed(1)+' km':Math.round(x)+' m',tot=PLAN[0]+PLAN[1],left=Math.max(0,tot-S.lg[0]-S.lg[1]),sp=Math.max(S.sp,20),eta=k=>t12(new Date(Date.now()+k/sp*3600000));let T,C,B,L,E;
  if(S.st==='toDC'){T='Heading to Medavakkam DC';C=m(rem)+' to go';B=S.lg[0]/PLAN[0]*100;L='Home to DC';E='Arrive '+eta(rem/1000)}
  else if(S.st==='atDC'){T='Within 10 m of Dispatch Center';C='Arrived';B=100;L='Slide below to confirm';E=''}
  else if(S.st==='ready'){T='Parcels saved. Attendance marked';C='Ready';B=100;L='Slide below to start delivery';E=''}
