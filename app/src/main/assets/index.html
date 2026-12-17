@@ -225,9 +225,13 @@ async function loadRemoteTrips(){
  rHome();
 }
 async function createRemoteTrip(){
- const body={user_id:AUTH_USER.id,trip_date:new Date().toISOString().slice(0,10),status:'in_progress',rider_name:AUTH_USER.user_metadata?.full_name||AUTH_USER.email,trip_code:S.id,start_odometer:S.oS,started_at:new Date(S.t0).toISOString(),current_stage:'toDC',parcel_summary:{by_service:{}}};
+ const d=new Date(S.t0),localDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const body={user_id:AUTH_USER.id,trip_date:localDate,status:'in_progress',rider_name:AUTH_USER.user_metadata?.full_name||AUTH_USER.email,trip_code:S.id,start_odometer:S.oS,started_at:d.toISOString(),current_stage:'toDC',parcel_summary:{by_service:{}}};
  const rows=await sb('/rest/v1/trips',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(body)});
- S.remoteId=rows[0].id;persistRM();await uploadPendingOdoPhoto('start_odometer');return S.remoteId;
+ S.remoteId=rows[0].id;persistRM();
+ await uploadPendingOdoPhoto('start_odometer');
+ await syncRemoteTrip();
+ return S.remoteId;
 }
 async function syncRemoteTrip(){
  if(!AUTH||!S.remoteId||remoteSyncBusy)return;remoteSyncBusy=true;
@@ -241,8 +245,10 @@ async function uploadPendingOdoPhoto(kind){
  const file=kind==='start_odometer'?odoPhotoFile:endPhotoFile;if(!file||!AUTH||!S.remoteId)return;
  const path=AUTH_USER.id+'/'+S.remoteId+'/'+kind+'_'+Date.now()+'.jpg';
  const r=await fetch(SB.supabaseUrl+'/storage/v1/object/routemate-private/'+path,{method:'POST',headers:{apikey:SB.supabasePublishableKey,Authorization:'Bearer '+AUTH.access_token,'Content-Type':file.type||'image/jpeg','x-upsert':'true'},body:file});
- if(!r.ok)throw Error('Could not upload odometer photo');
+ if(!r.ok)throw Error('Could not upload odometer photo: '+await r.text());
  await sb('/rest/v1/trip_photos',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({user_id:AUTH_USER.id,trip_id:S.remoteId,photo_type:kind,storage_path:path})});
+ const field=kind==='start_odometer'?'start_odometer_photo_path':'end_odometer_photo_path';
+ await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({[field]:path})});
  if(kind==='start_odometer')odoPhotoFile=null;else endPhotoFile=null;
 }
 async function bankRecords(){return await sb('/rest/v1/salary_bank_transactions?select=*&order=transaction_date.desc')}
@@ -271,9 +277,10 @@ function dur(ms){const m=Math.round(ms/60000);return Math.floor(m/60)+'h '+Strin
 function startFlow(){S.pend='start';openOdo()}
 function openOdo(){$('#odoT').textContent=S.pend==='start'?'Starting odometer':'Ending odometer';$('#odoRes').style.display='none';$('#snap').style.display='block';$('#cam').innerHTML='<b></b><span>Point the camera at the odometer</span>';ov('o-odo')}
 let odoPhotoInput;$('#snap').onclick=()=>{if(!odoPhotoInput){odoPhotoInput=document.createElement('input');odoPhotoInput.type='file';odoPhotoInput.accept='image/*';odoPhotoInput.setAttribute('capture','environment');odoPhotoInput.onchange=()=>{const f=odoPhotoInput.files&&odoPhotoInput.files[0];if(!f)return;const u=URL.createObjectURL(f);$('#cam').innerHTML='<img src="'+u+'" style="max-width:100%;max-height:130px;object-fit:contain"><div class="wm">Photo captured · Enter odometer reading manually</div>';$('#snap').style.display='none';$('#odoRes').style.display='block';odoPhotoFile=f;$('#odo').value='';$('#odo').focus()}}odoPhotoInput.click()};
-$('#odoOk').onclick=()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;beginTrip()}else{S.oE=v;endPhotoFile=odoPhotoFile;persistRM();uploadPendingOdoPhoto('end_odometer').catch(e=>console.error(e));summary()}};
-async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`,P:{},A:{},remoteId:null});
- $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);startNativeGps();persistRM()}
+$('#odoOk').onclick=async()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;await beginTrip()}else{S.oE=v;endPhotoFile=odoPhotoFile;persistRM();try{await uploadPendingOdoPhoto('end_odometer')}catch(e){console.error(e);toast('Ending photo upload failed. Trip will remain on this phone.')}await summary()}};
+async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`,P:{},A:{},remoteId:null,tA:0,tC:0,tD:0});
+ $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);startNativeGps();persistRM();
+ if(AUTH){try{await createRemoteTrip()}catch(e){console.error('Trip cloud creation failed',e);toast('Trip is on this phone; cloud save failed. Do not clear app data.')}}}
 const STG=['Heading to Medavakkam DC','At Dispatch Center','Collect parcels','Delivering','Audit'];
 function stageUI(){persistRM();const o={toDC:0,atDC:1,ready:2,deliv:3}[S.st];$('#steps').innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<o?'d':i===o?'c':''}"></i>`).join('');$('#stg').textContent=STG[o]||'';
  if(S.st==='atDC')dock('b','Slide: arrived at Dispatch Center',()=>{S.st='atDC';openParc()});else if(S.st==='ready')dock('b','Slide to start delivery',()=>{S.st='deliv';S.tD=Date.now();stageUI();toast('Delivery started')});else if(S.st==='deliv')dock('r','Slide to end trip',openAud);else dock(0)}
@@ -352,9 +359,22 @@ function summary(){clearInterval(timer);const sim=Date.now()-S.t0,s=new Date(S.t
  <div class="card" style="margin:0 0 10px"><dl><dt>Collected</dt><dd>${sum(S.P)}</dd><dt>Delivered</dt><dd>${S.rec.del}</dd><dt>Undelivered</dt><dd>${S.rec.und}</dd><dt>RTO / return</dt><dd>${S.rec.rto}</dd><dt>Fuel used (est.)</dt><dd>${L.toFixed(2)} L</dd><dt>Fuel cost (est.)</dt><dd>₹${(L*PRICE).toFixed(0)}</dd><dt>Attendance</dt><dd>Present</dd></dl></div>`;ov('o-sum')}
 $('#sumOk').onclick=async()=>{try{if(AUTH&&S.remoteId){await syncRemoteTrip();await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'completed',ended_at:new Date().toISOString(),end_odometer:S.oE})}); await sb('/rest/v1/trip_share_sessions?trip_id=eq.'+S.remoteId+'&is_active=eq.true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({is_active:false,ended_at:new Date().toISOString()})});}TR.unshift({...S.rec,remoteId:S.remoteId});S.st='idle';persistRM();stopNativeGps();lastGpsPoint=null;dock(0);ov('o-sum',false);rHome();toast('Trip saved to your account');}catch(e){toast('Could not sync trip. Keep app data until sync completes.')}};
 /* trips / vehicle / pay */
-function rTrips(){const by={};TR.slice().reverse().forEach(t=>(by[t.d.toDateString()]=by[t.d.toDateString()]||[]).push(t));
+function rTrips(){
+ const months={};
+ TR.slice().sort((a,b)=>a.d-b.d).forEach(t=>{
+  const monthKey=t.d.getFullYear()+'-'+String(t.d.getMonth()+1).padStart(2,'0');
+  const half=t.d.getDate()<=15?'1–15':'16–'+new Date(t.d.getFullYear(),t.d.getMonth()+1,0).getDate();
+  months[monthKey]??={date:new Date(t.d.getFullYear(),t.d.getMonth(),1),periods:{}};
+  months[monthKey].periods[half]??=[];
+  months[monthKey].periods[half].push(t);
+ });
  const run=S.st!=='idle'?'<div class="card"><span class="chip">Trip in progress</span><p class="mut" style="margin:8px 0 0">'+(S.id||'Active trip')+' · '+S.st+'</p></div>':'';
- $('#tripList').innerHTML=run+Object.entries(by).map(([k,a])=>`<h2 style="margin-top:14px">${dt(new Date(k))}</h2>`+a.map(t=>`<button class="tc" onclick="openTrip(${TR.indexOf(t)})"><div class="row sp"><b>${t.id}</b><span class="chip ok">Completed</span></div><div class="mut" style="margin:2px 0 10px">${t12(t.d)} to ${t12(t.e)} · ${dur(t.e-t.d)}</div><div class="grid g3 stat"><div><b>${t.odo}</b><span>km</span></div><div><b>${t.del}/${t.col}</b><span>Delivered</span></div><div><b>₹${Math.round(t.odo/MIL*PRICE)}</b><span>Fuel</span></div></div><div class="tw" style="margin-top:10px">${Object.keys(t.P).filter(c=>t.P[c]).map(lgi).join('')}</div></button>`).join('')).join('')}
+ const card=t=>`<button class="tc" onclick="openTrip(${TR.indexOf(t)})"><div class="row sp"><b>${t.id}</b><span class="chip ok">Completed</span></div><div class="mut" style="margin:2px 0 10px">${t12(t.d)} to ${t12(t.e)} · ${dur(t.e-t.d)}</div><div class="grid g3 stat"><div><b>${t.odo}</b><span>km</span></div><div><b>${t.del}/${t.col}</b><span>Delivered</span></div><div><b>₹${Math.round(t.odo/MIL*PRICE)}</b><span>Fuel</span></div></div><div class="tw" style="margin-top:10px">${Object.keys(t.P).filter(c=>t.P[c]).map(lgi).join('')}</div></button>`;
+ $('#tripList').innerHTML=run+Object.values(months).sort((a,b)=>b.date-a.date).map(m=>{
+  const title=m.date.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  return '<h1 style="margin:18px 0 8px">'+title+'</h1>'+['1–15','16–'+new Date(m.date.getFullYear(),m.date.getMonth()+1,0).getDate()].map(p=>m.periods[p]?.length?'<h2 style="margin:12px 0"> '+p+' '+title+'</h2>'+m.periods[p].sort((a,b)=>b.d-a.d).map(card).join(''):'').join('');
+ }).join('');
+}
 function donut(d,u,r,n){const C=251.3;let o=0;return [[d,'var(--green)'],[u,'var(--amber)'],[r,'var(--red)']].map(([v,c])=>{const l=n?C*v/n:0,x=`<circle cx="50" cy="50" r="40" fill="none" stroke="${c}" stroke-width="12" stroke-dasharray="${l} ${C-l}" stroke-dashoffset="${-o}" transform="rotate(-90 50 50)"/>`;o+=l;return x}).join('')}
 function openTrip(i){const t=TR[i],lgs=t.lg||[+(t.gps*.16).toFixed(1),+(t.gps*.2).toFixed(1),+(t.gps*.64).toFixed(1)],pct=t.col?Math.round(t.del/t.col*100):0,wm=(n,v)=>`<div class="ph">${v}<small>RouteMate · V. Sridhar · ${n} · ${t12(n==='START'?t.d:t.e)} · GPS ±6 m</small></div>`;
  $('#tripSheet').innerHTML=`<div class="row sp"><h2 style="margin:0">Trip sheet</h2><button class="btn alt sm" onclick="ov('o-trip',false)">Close</button></div>
@@ -371,7 +391,7 @@ let PP=new Date().getDate()>15?1:0;
 function rPay(){const now=new Date(),year=now.getFullYear(),month=now.getMonth(),lastDay=new Date(year,month+1,0).getDate(),a=PP?16:1,b=PP?lastDay:15,mine=TR.filter(t=>t.d.getFullYear()===year&&t.d.getMonth()===month&&t.d.getDate()>=a&&t.d.getDate()<=b),days=new Set(mine.map(t=>t.d.getDate())),k=mine.reduce((x,t)=>x+t.odo,0),del=mine.reduce((x,t)=>x+t.del,0),amt='₹'+(days.size*RATE).toLocaleString('en-IN'),payDate=PP?new Date(year,month+1,10):new Date(year,month,25),periodLabel=(PP?'16 – '+b:'1 – 15')+' '+now.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
  $('#pp0').classList.toggle('on',!PP);$('#pp1').classList.toggle('on',!!PP);$('#pay').textContent=amt;$('#payw').textContent=payDate.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});$('#psp').textContent=periodLabel;
  $('#pd').textContent=days.size;$('#pt').textContent=mine.length;$('#pdl').textContent=del;$('#pdl2').textContent=del;$('#pk').textContent=k+' km';$('#pg').textContent=amt;$('#pg2').textContent=amt;$('#pf').textContent='₹'+Math.round(k/MIL*PRICE);
- $('#cal').innerHTML=[...Array(b-a+1)].map((_,i)=>'<div class="cd'+(days.has(a+i)?' on':'')+'">'+(a+i+1)+'</div>').join('')}
+ $('#cal').innerHTML=Array.from({length:b-a+1},(_,i)=>a+i).map(day=>'<div class="cd'+(days.has(day)?' on':'')+'">'+day+'</div>').join('')}
 $('#pp0').onclick=()=>{PP=0;rPay()};$('#pp1').onclick=()=>{PP=1;rPay()};
 function rMe(){$('#mT').textContent=TR.length;$('#mK').textContent=TR.reduce((a,t)=>a+t.odo,0);$('#mD').textContent=TR.reduce((a,t)=>a+t.del,0)}
 const ST=['Kris Enterprises · BPCL · Neelankarai','Sri Sakthi Agency · BPCL · Kovilambakkam','M/s Shoba Fuels · HPCL · Nanmangalam','C.K. Chelvan Agencies · IOC · Medavakkam','Vetrivel Agencies · BPCL · Pallikaranai'];
@@ -402,7 +422,7 @@ async function loadTripPhotos(t){
  const host=$('#tripPhotos');if(!host||!t.remoteId||!AUTH){if(host)host.innerHTML='<h3>Odometer photos</h3><p class="mut">No cloud photos are linked to this trip.</p>';return}
  try{const rows=await sb('/rest/v1/trip_photos?trip_id=eq.'+t.remoteId+'&select=photo_type,storage_path,captured_at&order=captured_at.asc');
  if(!rows.length){host.innerHTML='<h3>Odometer photos</h3><p class="mut">No photos saved for this trip.</p>';return}
- const cards=await Promise.all(rows.map(async p=>{const r=await fetch(SB.supabaseUrl+'/storage/v1/object/sign/routemate-private/'+p.storage_path,{method:'POST',headers:{apikey:SB.supabasePublishableKey,Authorization:'Bearer '+AUTH.access_token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});const d=await r.json();return '<div><b>'+p.photo_type.replaceAll('_',' ')+'</b>'+(d.signedURL?'<img src="'+SB.supabaseUrl+'/storage/v1'+d.signedURL+'" style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin-top:8px">':'<p class="mut">Photo unavailable</p>')+'</div>'}));
+ const cards=await Promise.all(rows.map(async p=>{const r=await fetch(SB.supabaseUrl+'/storage/v1/object/sign/routemate-private/'+p.storage_path,{method:'POST',headers:{apikey:SB.supabasePublishableKey,Authorization:'Bearer '+AUTH.access_token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});const d=await r.json();const signed=d.signedURL?(d.signedURL.startsWith('http')?d.signedURL:SB.supabaseUrl+'/storage/v1'+d.signedURL):'';return '<div><b>'+p.photo_type.replaceAll('_',' ')+'</b>'+(signed?'<img src="'+signed+'" style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin-top:8px">':'<p class="mut">Photo unavailable</p>')+'</div>'}));
  host.innerHTML='<h3>Odometer photos</h3><div class="grid" style="margin-top:10px">'+cards.join('')+'</div>';
  }catch(e){host.innerHTML='<h3>Odometer photos</h3><p class="mut">Could not load saved photos.</p>'}
 }
