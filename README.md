@@ -1,26 +1,6 @@
-# RouteMate Rider
+# RouteMate Rider Android
+The original supplied HTML interface is packaged locally in the Android app at app/src/main/assets/index.html. The app UI does not require a public website domain.
 
-Mobile-first, offline-first delivery rider application.
+GitHub Actions builds a debug APK on every push to main and on manual dispatch. Download from Actions → latest successful run → Artifacts → RouteMate-Rider-debug-apk.
 
-## Project status
-
-Initial repository setup. Application source, build workflow, and Android packaging are in progress.
-
-## Planned modules
-
-- Trip workflow and odometer capture
-- Dispatch-centre parcel collection and parcel audit
-- Trip history and GPS tracking
-- Vehicle and fuel records
-- Salary and pay-period tracking
-- Offline storage and sync
-
-## Business rules
-
-- Parcel reconciliation: collected = delivered + undelivered + RTO/return.
-- Daily pay baseline: INR 800.
-- Pay for days 1–15: 25th; pay for days 16–month-end: 10th of the following month.
-
-## Important
-
-This repository is not yet a completed Android application. Do not treat it as an APK until a signed build is produced and tested.
+IMPORTANT: the supplied HTML is a prototype and still includes simulated GPS movement, demo records and a placeholder share URL. Those elements are not real tracking. The Android wrapper is an initial packaging layer; operational live GPS, camera OCR, secure rider authentication, cloud sync and share-server functions still require implementation and testing before real-world use.
