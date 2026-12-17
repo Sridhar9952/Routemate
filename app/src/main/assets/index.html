@@ -248,12 +248,12 @@ function openAud(){S.A={Delivered:0,Undelivered:0,'RTO / return':0};$('#aT').tex
 function au(){const ok=sum(S.A)===sum(S.P),m=$('#amsg');m.className='chip '+(ok?'ok':'bad');m.textContent=ok?'All parcels accounted for':(sum(S.A)>sum(S.P)?'Too many: ':'Still to account for: ')+Math.abs(sum(S.P)-sum(S.A));$('#asave').disabled=!ok}
 $('#asave').onclick=()=>{ov('o-aud',false);S.pend='end';openOdo()};
 /* summary */
-function summary(){clearInterval(timer);const sim=(Date.now()-S.t0)*40,s=new Date(S.t0),e=new Date(S.t0+sim),od=S.oE-S.oS,L=od/MIL,h=sim/3600000;
+function summary(){clearInterval(timer);const sim=Date.now()-S.t0,s=new Date(S.t0),e=new Date(),od=S.oE-S.oS,L=od/MIL,h=sim/3600000;
  S.rec={tA:sm(S.tA),tC:sm(S.tC),tD:sm(S.tD),id:S.id,d:s,e,km:od,odo:od,gps:S.km,del:S.A.Delivered,und:S.A.Undelivered,rto:S.A['RTO / return'],pick:0,col:sum(S.P),top:S.mx,avg:Math.round(S.km/h),lg:S.lg.slice(),oS:S.oS,oE:S.oE,P:{...S.P}};
  $('#sumBody').innerHTML=`<div class="card" style="margin:0 0 10px"><dl><dt>Started</dt><dd>${t12(s)}</dd><dt>Ended</dt><dd>${t12(e)}</dd><dt>Time on duty</dt><dd>${dur(sim)}</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Starting odometer</dt><dd>${S.oS}</dd><dt>Ending odometer</dt><dd>${S.oE}</dd><dt>Distance by odometer</dt><dd>${od} km</dd><dt>Distance by GPS</dt><dd>${f2(S.km)} km</dd><dt>Home to DC</dt><dd>${S.lg[0].toFixed(1)} km</dd><dt>DC to delivery area</dt><dd>${S.lg[1].toFixed(1)} km</dd><dt>Inside delivery area</dt><dd>${S.lg[2].toFixed(1)} km</dd><dt>Top / average speed</dt><dd>${S.mx} / ${S.rec.avg} km/h</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Collected</dt><dd>${sum(S.P)}</dd><dt>Delivered</dt><dd>${S.rec.del}</dd><dt>Undelivered</dt><dd>${S.rec.und}</dd><dt>RTO / return</dt><dd>${S.rec.rto}</dd><dt>Fuel used (est.)</dt><dd>${L.toFixed(2)} L</dd><dt>Fuel cost (est.)</dt><dd>₹${(L*PRICE).toFixed(0)}</dd><dt>Attendance</dt><dd>Present</dd></dl></div>`;ov('o-sum')}
-$('#sumOk').onclick=()=>{TR.push(S.rec);S.st='idle';dock(0);ov('o-sum',false);rHome();toast('Trip saved to Trips')};
+$('#sumOk').onclick=()=>{TR.push(S.rec);persistRM();S.st='idle';stopNativeGps();lastGpsPoint=null;dock(0);ov('o-sum',false);rHome();toast('Trip saved to Trips')};
 /* trips / vehicle / pay */
 function rTrips(){const by={};TR.slice().reverse().forEach(t=>(by[t.d.toDateString()]=by[t.d.toDateString()]||[]).push(t));
  const run=S.st!=='idle'?'<div class="card"><span class="chip">Trip in progress</span><p class="mut" style="margin:8px 0 0">Details will appear here after you end the trip.</p></div>':'';
