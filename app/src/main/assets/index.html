@@ -182,8 +182,9 @@ const sm=x=>new Date(S.t0+(x-S.t0)*40);
 let S={st:'idle',km:0,lg:[0,0,0],sp:0,mx:0,t0:0,id:'',oS:16752,oE:0,P:{},pend:'start',A:{}},TR=[
  {id:'RM261214-0842',d:new Date(2026,11,14,8,42),e:new Date(2026,11,14,15,10),km:38.4,odo:38,gps:38.4,del:32,und:2,rto:1,pick:0,col:35,top:52,avg:24},
  {id:'RM261215-0838',d:new Date(2026,11,15,8,38),e:new Date(2026,11,15,16,2),km:41.1,odo:42,gps:41.1,del:34,und:1,rto:0,pick:2,col:35,top:55,avg:25}];
+try{const a=JSON.parse(localStorage.getItem('rm_active_trip_v2')||'null');if(a&&a.S&&a.S.st&&a.S.st!=='idle'){Object.assign(S,a.S);if(Array.isArray(S.lg)&&S.lg.length!==3)S.lg=[0,0,0];if(!S.P)S.P={};if(!S.A)S.A={};window.__rmRestoreGps=a.nativeGps||null;window.__rmRestorePoint=a.lastGpsPoint||null;}}catch(e){localStorage.removeItem('rm_active_trip_v2')}
 TR.forEach(t=>{t.P=t.P||{Lenskart:16,FNP:8,SAVANA:6,Asaya:3,Newme:2,Other:0};t.tA=t.tA||new Date(+t.d+42*6e4);t.tC=t.tC||new Date(+t.d+58*6e4);t.tD=t.tD||new Date(+t.d+75*6e4);t.oS=t.oS||16600;t.oE=t.oE||t.oS+t.odo});
-try{const saved=JSON.parse(localStorage.getItem('rm_trips_v1')||'null');if(Array.isArray(saved))TR=saved.map(t=>({...t,d:new Date(t.d),e:new Date(t.e),tA:t.tA?new Date(t.tA):null,tC:t.tC?new Date(t.tC):null,tD:t.tD?new Date(t.tD):null}));}catch(e){} function persistRM(){try{localStorage.setItem('rm_trips_v1',JSON.stringify(TR));localStorage.setItem('rm_fuel_v1',JSON.stringify(FUEL));}catch(e){}} let timer,perms=false,sl={};
+try{const saved=JSON.parse(localStorage.getItem('rm_trips_v1')||'null');if(Array.isArray(saved))TR=saved.map(t=>({...t,d:new Date(t.d),e:new Date(t.e),tA:t.tA?new Date(t.tA):null,tC:t.tC?new Date(t.tC):null,tD:t.tD?new Date(t.tD):null}));}catch(e){} function persistRM(){try{localStorage.setItem('rm_trips_v1',JSON.stringify(TR));localStorage.setItem('rm_fuel_v1',JSON.stringify(FUEL));if(S.st!=='idle'&&S.st!=='done'){localStorage.setItem('rm_active_trip_v2',JSON.stringify({S,lastGpsPoint,nativeGps}));}else{localStorage.removeItem('rm_active_trip_v2');}}catch(e){}} let timer,perms=false,sl={};
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
 function ov(id,on=true){$('#'+id).classList.toggle('on',on)}
 /* nav */
@@ -195,7 +196,7 @@ function dock(kind,label,cb){const d=$('#dockIn');if(!kind){d.innerHTML='';retur
  d.innerHTML=`<div class="sl ${kind}"><input type="range" min="0" max="100" value="0" aria-label="${label}"><span>${label}</span></div>`;const i=d.querySelector('input');
  i.oninput=()=>i.style.setProperty('--p',i.value+'%');let done=false;const end=()=>{if(done)return;if(+i.value>=96){done=true;d.innerHTML='';cb()}else{i.value=0;i.style.setProperty('--p','0%')}};i.onchange=end;i.onpointerup=end;i.ontouchend=end}
 /* login */
-const sessionKey='rm_logged_in_v1';setTimeout(()=>{$('#splash').style.display='none';if(localStorage.getItem(sessionKey)==='1'){$('#login').style.display='none';rHome();startNativeGps()}else $('#login').style.display='flex'},500);$('#signin').onclick=()=>{localStorage.setItem(sessionKey,'1');$('#login').style.display='none';rHome();startNativeGps()};$('#out').onclick=()=>{localStorage.removeItem(sessionKey);stopNativeGps();$('#login').style.display='flex'};
+const sessionKey='rm_logged_in_v1';setTimeout(()=>{$('#splash').style.display='none';if(localStorage.getItem(sessionKey)==='1'){$('#login').style.display='none';rHome();if(S.st!=='idle'){clearInterval(timer);timer=setInterval(tick,1000);startNativeGps();toast('Previous trip restored. Continue your trip.')}else startNativeGps()}else $('#login').style.display='flex'},500);$('#signin').onclick=()=>{localStorage.setItem(sessionKey,'1');$('#login').style.display='none';rHome();startNativeGps()};$('#out').onclick=()=>{localStorage.removeItem(sessionKey);stopNativeGps();$('#login').style.display='flex'};
 /* flow */
 function rHome(){const idle=S.st==='idle';$('#idle').style.display=idle?'block':'none';$('#trip').style.display=idle?'none':'block';
  $('#today').textContent=dt(new Date());const td=TR.filter(x=>x.d.toDateString()===new Date().toDateString());$('#hT').textContent=td.length;$('#hK').textContent=td.reduce((a,x)=>a+x.km,0).toFixed(0);$('#hP').textContent=td.reduce((a,x)=>a+x.del,0);
@@ -207,13 +208,13 @@ function dur(ms){const m=Math.round(ms/60000);return Math.floor(m/60)+'h '+Strin
 function startFlow(){S.pend='start';openOdo()}
 function openOdo(){$('#odoT').textContent=S.pend==='start'?'Starting odometer':'Ending odometer';$('#odoRes').style.display='none';$('#snap').style.display='block';$('#cam').innerHTML='<b></b><span>Point the camera at the odometer</span>';ov('o-odo')}
 let odoPhotoInput;$('#snap').onclick=()=>{if(!odoPhotoInput){odoPhotoInput=document.createElement('input');odoPhotoInput.type='file';odoPhotoInput.accept='image/*';odoPhotoInput.setAttribute('capture','environment');odoPhotoInput.onchange=()=>{const f=odoPhotoInput.files&&odoPhotoInput.files[0];if(!f)return;const u=URL.createObjectURL(f);$('#cam').innerHTML='<img src="'+u+'" style="max-width:100%;max-height:130px;object-fit:contain"><div class="wm">Photo captured · Enter odometer reading manually</div>';$('#snap').style.display='none';$('#odoRes').style.display='block';$('#odo').value='';$('#odo').focus()}}odoPhotoInput.click()};
-$('#odoOk').onclick=()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;beginTrip()}else{S.oE=v;summary()}};
+$('#odoOk').onclick=()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;beginTrip()}else{S.oE=v;persistRM();summary()}};
 function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`,P:{},A:{}});
- $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);persistRM()}
+ $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);startNativeGps();persistRM()}
 const STG=['Heading to Medavakkam DC','At Dispatch Center','Collect parcels','Delivering','Audit'];
-function stageUI(){const o={toDC:0,atDC:1,ready:2,deliv:3}[S.st];$('#steps').innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<o?'d':i===o?'c':''}"></i>`).join('');$('#stg').textContent=STG[o]||'';
+function stageUI(){persistRM();const o={toDC:0,atDC:1,ready:2,deliv:3}[S.st];$('#steps').innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<o?'d':i===o?'c':''}"></i>`).join('');$('#stg').textContent=STG[o]||'';
  if(S.st==='atDC')dock('b','Slide: arrived at Dispatch Center',()=>{S.st='atDC';openParc()});else if(S.st==='ready')dock('b','Slide to start delivery',()=>{S.st='deliv';S.tD=Date.now();stageUI();toast('Delivery started')});else if(S.st==='deliv')dock('r','Slide to end trip',openAud);else dock(0)}
-let nativeGps=null,lastGpsPoint=null;
+let nativeGps=window.__rmRestoreGps||null,lastGpsPoint=window.__rmRestorePoint||null;
 function startNativeGps(){if(window.RouteMate&&RouteMate.startGps)RouteMate.startGps();else toast('Native GPS bridge unavailable')};
 window.onNativeGpsError=(m)=>{toast(m);$('#nxT').textContent=m};
 function stopNativeGps(){if(window.RouteMate&&RouteMate.stopGps)RouteMate.stopGps()}
@@ -232,11 +233,12 @@ $('#map1').innerHTML=MAP;$('#map2').innerHTML=MAP;
 function mark(){const tot=PLAN[0]+PLAN[1],fr=Math.min(1,(S.lg[0]+S.lg[1]+S.lg[2])/tot);$$('.map').forEach(m=>{const p=m.querySelector('.rt'),pt=p.getPointAtLength(p.getTotalLength()*fr),k=m.querySelector('.mk');k.setAttribute('cx',pt.x);k.setAttribute('cy',pt.y)})}
 function live(){if(!$('#o-live').classList.contains('on'))return;const left=Math.max(0,PLAN[0]+PLAN[1]-S.lg[0]-S.lg[1]),sp=Math.max(S.sp,20);
  $('#lsp').textContent=S.sp;$('#lleft').textContent=left.toFixed(1);$('#leta').textContent=t12(new Date(Date.now()+left/sp*3600000*(S.st==='deliv'?1:1.4)*1));$('#ldep').textContent=t12(new Date(S.t0));$('#lsub').textContent=S.id+' · '+(STG[{toDC:0,atDC:1,ready:2,deliv:3}[S.st]]||'')}
-function lnk(){return ''}
-function openShare(){$('#shLink').textContent='Live sharing is not configured yet';const m='V. Sridhar trip '+S.id+' is in progress.';$('#shWa').href='https://wa.me/?text='+encodeURIComponent(m);$('#shSms').href='sms:?body='+encodeURIComponent(m);ov('o-share')}
+function lnk(){return nativeGps?'https://maps.google.com/?q='+nativeGps.lat+','+nativeGps.lon:''}
+function shareTripNow(){const text='RouteMate Rider · '+S.id+' · '+(STG[{toDC:0,atDC:1,ready:2,deliv:3}[S.st]]||'Trip in progress')+' · Last phone GPS position: '+(nativeGps?('https://maps.google.com/?q='+nativeGps.lat+','+nativeGps.lon):'not available')+' · This is a location snapshot, not continuous live tracking.';if(window.RouteMate&&RouteMate.shareTrip){RouteMate.shareTrip(text)}else if(navigator.share){navigator.share({title:'RouteMate trip location',text}).catch(()=>{})}else toast('Share service unavailable')}
+function openShare(){$('#shLink').textContent=nativeGps?'Latest GPS location is ready to share. This is a location snapshot.':'Waiting for a phone GPS location.';const m='RouteMate Rider · '+S.id+' · '+(nativeGps?'https://maps.google.com/?q='+nativeGps.lat+','+nativeGps.lon:'GPS location unavailable');$('#shWa').href='https://wa.me/?text='+encodeURIComponent(m);$('#shSms').href='sms:?body='+encodeURIComponent(m);ov('o-share')}
 $('#shareBtn').onclick=openShare;$('#shTop').onclick=openShare;
-$('#shCopy').onclick=()=>{try{navigator.clipboard.writeText(lnk()).then(()=>toast('Link copied'),()=>toast('Press and hold the link to copy'))}catch(e){toast('Press and hold the link to copy')}};
-$('#shMore').onclick=()=>{if(navigator.share)navigator.share({title:'RouteMate live trip',text:'Track my trip',url:lnk()}).catch(()=>{});else toast('The sharing menu is not available here')};
+$('#shCopy').onclick=shareTripNow;
+$('#shMore').onclick=shareTripNow;
 $('#shView').onclick=()=>{ov('o-share',false);ov('o-live');live()};$('#shDone').onclick=()=>ov('o-share',false);$('#lclose').onclick=()=>ov('o-live',false);
 /* parcels */
 function stepper(host,keys,obj,after){host.innerHTML=keys.map(k=>`<div class="step">${lg(k)}<span class="grow"><b>${k}</b></span><button aria-label="Less ${k}" data-k="${k}" data-d="-1">−</button><output>${obj[k]||0}</output><button aria-label="More ${k}" data-k="${k}" data-d="1">+</button></div>`).join('');
@@ -244,17 +246,17 @@ function stepper(host,keys,obj,after){host.innerHTML=keys.map(k=>`<div class="st
 function openParc(){CL.forEach(c=>S.P[c]=S.P[c]||0);stepper($('#pl'),CL,S.P,pt);pt();ov('o-parc')}
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 function pt(){$('#ptot').textContent=sum(S.P);$('#psave').disabled=!sum(S.P)}
-$('#psave').onclick=()=>{ov('o-parc',false);S.st='ready';S.tC=Date.now();$('#pcard').style.display='block';$('#ptxt').innerHTML='<div class="tw">'+CL.filter(c=>S.P[c]).map(c=>`<span class="chip">${lgi(c)}${c} ${S.P[c]}</span>`).join('')+'</div><div style="margin-top:8px"><b>Total '+sum(S.P)+'</b></div>';toast('Parcels saved. Attendance: Present');stageUI()};
+$('#psave').onclick=()=>{ov('o-parc',false);S.st='ready';S.tC=Date.now();persistRM();$('#pcard').style.display='block';$('#ptxt').innerHTML='<div class="tw">'+CL.filter(c=>S.P[c]).map(c=>`<span class="chip">${lgi(c)}${c} ${S.P[c]}</span>`).join('')+'</div><div style="margin-top:8px"><b>Total '+sum(S.P)+'</b></div>';toast('Parcels saved. Attendance: Present');stageUI()};
 function openAud(){S.A={Delivered:0,Undelivered:0,'RTO / return':0};$('#aT').textContent=sum(S.P);stepper($('#al'),['Delivered','Undelivered','RTO / return'],S.A,au);au();ov('o-aud')}
 function au(){const ok=sum(S.A)===sum(S.P),m=$('#amsg');m.className='chip '+(ok?'ok':'bad');m.textContent=ok?'All parcels accounted for':(sum(S.A)>sum(S.P)?'Too many: ':'Still to account for: ')+Math.abs(sum(S.P)-sum(S.A));$('#asave').disabled=!ok}
-$('#asave').onclick=()=>{ov('o-aud',false);S.pend='end';openOdo()};
+$('#asave').onclick=()=>{ov('o-aud',false);S.pend='end';persistRM();openOdo()};
 /* summary */
 function summary(){clearInterval(timer);const sim=Date.now()-S.t0,s=new Date(S.t0),e=new Date(),od=S.oE-S.oS,L=od/MIL,h=sim/3600000;
  S.rec={tA:sm(S.tA),tC:sm(S.tC),tD:sm(S.tD),id:S.id,d:s,e,km:od,odo:od,gps:S.km,del:S.A.Delivered,und:S.A.Undelivered,rto:S.A['RTO / return'],pick:0,col:sum(S.P),top:S.mx,avg:Math.round(S.km/h),lg:S.lg.slice(),oS:S.oS,oE:S.oE,P:{...S.P}};
  $('#sumBody').innerHTML=`<div class="card" style="margin:0 0 10px"><dl><dt>Started</dt><dd>${t12(s)}</dd><dt>Ended</dt><dd>${t12(e)}</dd><dt>Time on duty</dt><dd>${dur(sim)}</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Starting odometer</dt><dd>${S.oS}</dd><dt>Ending odometer</dt><dd>${S.oE}</dd><dt>Distance by odometer</dt><dd>${od} km</dd><dt>Distance by GPS</dt><dd>${f2(S.km)} km</dd><dt>Home to DC</dt><dd>${S.lg[0].toFixed(1)} km</dd><dt>DC to delivery area</dt><dd>${S.lg[1].toFixed(1)} km</dd><dt>Inside delivery area</dt><dd>${S.lg[2].toFixed(1)} km</dd><dt>Top / average speed</dt><dd>${S.mx} / ${S.rec.avg} km/h</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Collected</dt><dd>${sum(S.P)}</dd><dt>Delivered</dt><dd>${S.rec.del}</dd><dt>Undelivered</dt><dd>${S.rec.und}</dd><dt>RTO / return</dt><dd>${S.rec.rto}</dd><dt>Fuel used (est.)</dt><dd>${L.toFixed(2)} L</dd><dt>Fuel cost (est.)</dt><dd>₹${(L*PRICE).toFixed(0)}</dd><dt>Attendance</dt><dd>Present</dd></dl></div>`;ov('o-sum')}
-$('#sumOk').onclick=()=>{TR.push(S.rec);persistRM();S.st='idle';stopNativeGps();lastGpsPoint=null;dock(0);ov('o-sum',false);rHome();toast('Trip saved to Trips')};
+$('#sumOk').onclick=()=>{TR.push(S.rec);S.st='idle';persistRM();stopNativeGps();lastGpsPoint=null;dock(0);ov('o-sum',false);rHome();toast('Trip saved to Trips')};
 /* trips / vehicle / pay */
 function rTrips(){const by={};TR.slice().reverse().forEach(t=>(by[t.d.toDateString()]=by[t.d.toDateString()]||[]).push(t));
  const run=S.st!=='idle'?'<div class="card"><span class="chip">Trip in progress</span><p class="mut" style="margin:8px 0 0">Details will appear here after you end the trip.</p></div>':'';
