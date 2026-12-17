@@ -21,6 +21,18 @@ jobs:
           java-version: '17'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+      - name: Validate bundled JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("app/src/main/assets/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script>", source, flags=re.I | re.S)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found in app asset")
+          Path("/tmp/routemate-inline.js").write_text("\\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/routemate-inline.js
       - name: Build debug APK
         run: gradle --no-daemon clean assembleDebug
       - name: Verify APK exists and is non-empty
@@ -30,7 +42,7 @@ jobs:
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: RouteMate-Rider-2.0.0-debug
+          name: RouteMate-Rider-2.6.0-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
