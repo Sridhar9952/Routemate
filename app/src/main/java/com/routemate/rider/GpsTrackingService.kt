@@ -33,21 +33,21 @@ class GpsTrackingService : Service(), LocationListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return try {
             if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                sendGpsStatus("Precise location permission is required.")
                 stopSelf(); return START_NOT_STICKY
             }
             if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 sendGpsStatus("Phone GPS is switched off.")
                 stopSelf(); return START_NOT_STICKY
             }
+            locationManager.removeUpdates(this)
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, this)
             locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { onLocationChanged(it) }
             START_STICKY
         } catch (_: SecurityException) {
-            sendGpsStatus("Location permission denied.")
-            stopSelf(); START_NOT_STICKY
+            sendGpsStatus("Location permission denied."); stopSelf(); START_NOT_STICKY
         } catch (_: IllegalArgumentException) {
-            sendGpsStatus("GPS provider is unavailable.")
-            stopSelf(); START_NOT_STICKY
+            sendGpsStatus("GPS provider is unavailable."); stopSelf(); START_NOT_STICKY
         }
     }
 
@@ -57,7 +57,8 @@ class GpsTrackingService : Service(), LocationListener {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(CHANNEL_ID, "Trip GPS tracking", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(CHANNEL_ID, "RouteMate active run sheet", NotificationManager.IMPORTANCE_LOW)
+            channel.description = "Persistent notification while a rider trip is active"
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -65,15 +66,17 @@ class GpsTrackingService : Service(), LocationListener {
     private fun buildNotification(): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("RouteMate Rider")
-            .setContentText("Trip GPS tracking is active")
+            .setContentTitle("Run sheet open")
+            .setContentText("RouteMate is tracking trip location until the run sheet is closed")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Run sheet open · GPS tracking is active. Location tracking continues until the trip is ended in RouteMate Rider."))
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
 
     override fun onLocationChanged(location: Location) {
         val update = Intent(ACTION_LOCATION).setPackage(packageName).apply {
-            putExtra("lat", location.latitude)
-            putExtra("lon", location.longitude)
+            putExtra("lat", location.latitude); putExtra("lon", location.longitude)
             putExtra("accuracy", location.accuracy)
             putExtra("speed", if (location.hasSpeed()) location.speed else 0f)
             putExtra("time", location.time)
@@ -82,8 +85,5 @@ class GpsTrackingService : Service(), LocationListener {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-    override fun onDestroy() {
-        try { locationManager.removeUpdates(this) } catch (_: Exception) {}
-        super.onDestroy()
-    }
+    override fun onDestroy() { try { locationManager.removeUpdates(this) } catch (_: Exception) {}; super.onDestroy() }
 }

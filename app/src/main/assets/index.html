@@ -218,7 +218,20 @@ let nativeGps=window.__rmRestoreGps||null,lastGpsPoint=window.__rmRestorePoint||
 function startNativeGps(){if(window.RouteMate&&RouteMate.startGps)RouteMate.startGps();else toast('Native GPS bridge unavailable')};
 window.onNativeGpsError=(m)=>{toast(m);$('#nxT').textContent=m};
 function stopNativeGps(){if(window.RouteMate&&RouteMate.stopGps)RouteMate.stopGps()}
-window.onNativeLocation=(lat,lon,accuracy,speed,ts)=>{if(!Number.isFinite(lat)||!Number.isFinite(lon)||accuracy>50)return;const now=Number(ts)||Date.now();nativeGps={lat,lon,accuracy,speed:Math.max(0,Number(speed)||0),time:now};if(S.st!=='idle'&&S.st!=='done'){if(lastGpsPoint){const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(lat-lastGpsPoint.lat),dLon=rad(lon-lastGpsPoint.lon),a=Math.sin(dLat/2)**2+Math.cos(rad(lastGpsPoint.lat))*Math.cos(rad(lat))*Math.sin(dLon/2)**2,meters=2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)),elapsed=(now-lastGpsPoint.time)/1000;if(meters>=2&&meters<=Math.max(100,Math.max(1,elapsed)*45)){const km=meters/1000;S.km+=km;if(S.st==='toDC')S.lg[0]+=km;else if(S.st==='deliv')S.lg[2]+=km}}lastGpsPoint={lat,lon,time:now};S.sp=Math.round(nativeGps.speed*3.6);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=accuracy;persistRM();renderGpsStats()}};
+let dcInsideCount=0,dcArrivalHandled=false;
+function distanceMeters(a,b,c,d){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(c-a),dn=rad(d-b),q=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q))}
+window.onNativeLocation=(lat,lon,accuracy,speed,ts)=>{if(!Number.isFinite(lat)||!Number.isFinite(lon)||accuracy>50)return;const now=Number(ts)||Date.now();nativeGps={lat,lon,accuracy,speed:Math.max(0,Number(speed)||0),time:now};if(S.st!=='idle'&&S.st!=='done'){
+ if(lastGpsPoint){const meters=distanceMeters(lastGpsPoint.lat,lastGpsPoint.lon,lat,lon),elapsed=(now-lastGpsPoint.time)/1000;if(meters>=2&&meters<=Math.max(100,Math.max(1,elapsed)*45)){const km=meters/1000;S.km+=km;if(S.st==='toDC')S.lg[0]+=km;else if(S.st==='deliv')S.lg[2]+=km}}
+ lastGpsPoint={lat,lon,time:now};S.sp=Math.round(nativeGps.speed*3.6);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=accuracy;
+ if(S.st==='toDC'){
+  const dcDistance=distanceMeters(lat,lon,12.916942,80.170093);
+  if(dcDistance<=100&&accuracy<=35)dcInsideCount++;else dcInsideCount=0;
+  if(dcInsideCount>=3&&!dcArrivalHandled){
+   dcArrivalHandled=true;S.st='atDC';S.tA=now;S.dcArrivalDistance=Math.round(dcDistance);persistRM();stageUI();toast('Arrived at Dispatch Center. Parcel collection is ready.');openParc();
+  }
+ }
+ persistRM();renderGpsStats()
+}};
 function renderGpsStats(){const elapsed=Math.max(0,(Date.now()-S.t0)/1000),hours=elapsed/3600;$('#km').textContent=f2(S.km);$('#spd').textContent=S.sp;$('#arc').setAttribute('stroke-dasharray',Math.min(100,S.sp/60*100)+' 100');$('#dur').textContent=Math.floor(elapsed/3600)+':'+String(Math.floor(elapsed/60%60)).padStart(2,'0');$('#mx').textContent=S.mx;$('#av').textContent=hours>0?Math.round(S.km/hours):0;[0,1,2].forEach(i=>$('#l'+i).textContent=S.lg[i].toFixed(1));nxu()}
 function tick(){if(S.st==='idle')return;renderGpsStats();if(!nativeGps)$('#nxT').textContent='Waiting for phone GPS signal';}
 function nxu(){const rem=Math.max(0,(PLAN[0]-S.lg[0])*1000),m=x=>x>=1000?(x/1000).toFixed(1)+' km':Math.round(x)+' m',tot=PLAN[0]+PLAN[1],left=Math.max(0,tot-S.lg[0]-S.lg[1]),sp=Math.max(S.sp,20),eta=k=>t12(new Date(Date.now()+k/sp*3600000));let T,C,B,L,E;
