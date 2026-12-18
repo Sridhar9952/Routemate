@@ -15,6 +15,10 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import android.os.Build
 import android.os.Bundle
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
 import android.webkit.*
 import android.print.PrintManager
 import android.print.PrintAttributes
@@ -38,14 +42,16 @@ class MainActivity : Activity() {
    val time=intent?.getLongExtra("time",System.currentTimeMillis())?:System.currentTimeMillis()
    val meters=intent?.getDoubleExtra("meters",-1.0)?:-1.0
    if(lat.isFinite()&&lon.isFinite())web.evaluateJavascript("window.onNativeLocation&&window.onNativeLocation($lat,$lon,$acc,$speed,$time,$meters);",null)
-   if(intent?.getBooleanExtra("dc_arrived",false)==true){val distance=intent.getIntExtra("dc_distance_m",0);web.evaluateJavascript("window.onNativeDcArrival&&window.onNativeDcArrival($time,$distance);",null)}
+   if(intent?.getBooleanExtra("dc_arrived",false)==true){val distance=intent.getIntExtra("dc_distance_m",0);val at=intent.getLongExtra("dc_arrival_time",time);web.evaluateJavascript("window.onNativeDcArrival&&window.onNativeDcArrival($at,$distance);",null)}
+   if(intent?.getBooleanExtra("delivery_started",false)==true){val distance=intent.getIntExtra("delivery_distance_m",0);val at=intent.getLongExtra("delivery_start_time",time);web.evaluateJavascript("window.onNativeDeliveryStart&&window.onNativeDeliveryStart($at,$distance);",null)}
+   if(intent?.getBooleanExtra("home_arrived",false)==true){val distance=intent.getIntExtra("home_distance_m",0);val at=intent.getLongExtra("home_arrival_time",time);web.evaluateJavascript("window.onNativeHomeArrival&&window.onNativeHomeArrival($at,$distance);",null)}
   }
  }
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   web=WebView(this);web.settings.javaScriptEnabled=true;web.settings.domStorageEnabled=true;web.settings.allowFileAccess=true;web.settings.allowContentAccess=true
   web.addJavascriptInterface(Bridge(),"RouteMate");web.webViewClient=object:WebViewClient(){
-   override fun onPageFinished(view:WebView?,url:String?){super.onPageFinished(view,url);if(getSharedPreferences(GpsTrackingService.PREFS,Context.MODE_PRIVATE).getBoolean("dc_arrived",false))view?.evaluateJavascript("window.onNativeDcArrival&&window.onNativeDcArrival(Date.now(),0);",null)}
+   override fun onPageFinished(view:WebView?,url:String?){super.onPageFinished(view,url);replayNativeEvents(view)}
    override fun shouldOverrideUrlLoading(view:WebView?,request:WebResourceRequest?):Boolean{
     val uri=request?.url?:return true
     if(uri.scheme=="file"&&uri.path?.startsWith("/android_asset/")==true)return false
@@ -70,6 +76,16 @@ class MainActivity : Activity() {
  inner class Bridge{
   @JavascriptInterface fun startGps(){runOnUiThread{gpsRequested=true;val fine=ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(!fine){val requested=mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requested.add(Manifest.permission.POST_NOTIFICATIONS);requestPermissions(requested.toTypedArray(),41)}else{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),42);startGpsService()}}}
   @JavascriptInterface fun newGpsSession(){getSharedPreferences(GpsTrackingService.PREFS,Context.MODE_PRIVATE).edit().clear().apply()}
+  @JavascriptInterface fun updateTripStage(stage:String){
+   val p=getSharedPreferences(GpsTrackingService.PREFS,Context.MODE_PRIVATE);val edit=p.edit().putString("trip_stage",stage)
+   if(stage=="atDC")edit.putBoolean("dc_arrived",true)
+   if(stage=="ready")edit.putBoolean("delivery_started",false).putBoolean("home_arrived",false).putInt("delivery_inside_count",0).putInt("home_inside_count",0)
+   if(stage=="deliv")edit.putBoolean("delivery_started",true)
+   edit.apply()
+  }
+  @JavascriptInterface fun playUiSound(){
+   runOnUiThread{try{val tone=ToneGenerator(AudioManager.STREAM_NOTIFICATION,80);tone.startTone(ToneGenerator.TONE_PROP_BEEP,120);Handler(Looper.getMainLooper()).postDelayed({try{tone.release()}catch(_:Exception){}},250)}catch(_:Exception){}}
+  }
   @JavascriptInterface fun stopGps(){runOnUiThread{gpsRequested=false;getSharedPreferences(GpsTrackingService.PREFS,Context.MODE_PRIVATE).edit().clear().apply();stopService(Intent(this@MainActivity,GpsTrackingService::class.java))}}
   @JavascriptInterface fun updateTripNotification(message:String){runOnUiThread{try{val i=Intent(this@MainActivity,GpsTrackingService::class.java).apply{action=GpsTrackingService.ACTION_UPDATE_NOTIFICATION;putExtra(GpsTrackingService.EXTRA_NOTIFICATION_TEXT,message.take(140))};ContextCompat.startForegroundService(this@MainActivity,i)}catch(e:Exception){android.util.Log.w("RouteMate","Could not update trip notification",e)}}}
   @JavascriptInterface fun shareTrip(message:String){runOnUiThread{try{val i=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,message)};startActivity(Intent.createChooser(i,"Share trip"))}catch(e:Exception){}}}
@@ -94,6 +110,13 @@ class MainActivity : Activity() {
     }catch(e:Exception){android.widget.Toast.makeText(this@MainActivity,"Payslip PDF unavailable",android.widget.Toast.LENGTH_LONG).show()}
    }
   }
+ }
+ private fun replayNativeEvents(view:WebView?){
+  if(view==null)return
+  val p=getSharedPreferences(GpsTrackingService.PREFS,Context.MODE_PRIVATE)
+  if(p.getBoolean("dc_arrived",false))view.evaluateJavascript("window.onNativeDcArrival&&window.onNativeDcArrival(${p.getLong("dc_arrival_time",System.currentTimeMillis())},0);",null)
+  if(p.getBoolean("delivery_started",false))view.evaluateJavascript("window.onNativeDeliveryStart&&window.onNativeDeliveryStart(${p.getLong("delivery_start_time",System.currentTimeMillis())},0);",null)
+  if(p.getBoolean("home_arrived",false))view.evaluateJavascript("window.onNativeHomeArrival&&window.onNativeHomeArrival(${p.getLong("home_arrival_time",System.currentTimeMillis())},0);",null)
  }
  private fun startGpsService(){try{ContextCompat.startForegroundService(this,Intent(this,GpsTrackingService::class.java))}catch(e:Exception){web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Android could not start GPS service.');",null)}}
  override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==41){val fine=ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(fine&&gpsRequested)startGpsService()else web.evaluateJavascript("window.onNativeGpsError&&window.onNativeGpsError('Precise location permission is required.');",null)}}
@@ -127,7 +150,7 @@ class MainActivity : Activity() {
    if(::web.isInitialized)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Could not process odometer photo. Enter the value manually.');",null)
   }
  }
- override fun onResume(){super.onResume();if(::web.isInitialized)web.post{web.evaluateJavascript("window.onNativeCameraReturned&&window.onNativeCameraReturned();",null);if(getSharedPreferences(GpsTrackingService.PREFS,Context.MODE_PRIVATE).getBoolean("dc_arrived",false))web.evaluateJavascript("window.onNativeDcArrival&&window.onNativeDcArrival(Date.now(),0);",null)}}
+ override fun onResume(){super.onResume();if(::web.isInitialized)web.post{web.evaluateJavascript("window.onNativeCameraReturned&&window.onNativeCameraReturned();",null);replayNativeEvents(web)}}
  override fun onDestroy(){if(receiverRegistered)try{unregisterReceiver(gpsReceiver)}catch(e:Exception){};if(::web.isInitialized){web.removeJavascriptInterface("RouteMate");web.stopLoading();web.destroy()};super.onDestroy()}
  @Deprecated("Deprecated") override fun onBackPressed(){if(::web.isInitialized&&web.canGoBack())web.goBack()else super.onBackPressed()}
 }
