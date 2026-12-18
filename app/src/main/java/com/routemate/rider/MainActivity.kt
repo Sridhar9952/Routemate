@@ -84,7 +84,14 @@ class MainActivity : Activity() {
    edit.apply()
   }
   @JavascriptInterface fun playUiSound(){
-   runOnUiThread{try{val tone=ToneGenerator(AudioManager.STREAM_NOTIFICATION,80);tone.startTone(ToneGenerator.TONE_PROP_BEEP,120);Handler(Looper.getMainLooper()).postDelayed({try{tone.release()}catch(_:Exception){}},250)}catch(_:Exception){}}
+   runOnUiThread{
+    try{
+     val tone=ToneGenerator(AudioManager.STREAM_MUSIC,100)
+     tone.startTone(ToneGenerator.TONE_PROP_ACK,220)
+     Handler(Looper.getMainLooper()).postDelayed({try{tone.startTone(ToneGenerator.TONE_PROP_BEEP,190)}catch(_:Exception){}},115)
+     Handler(Looper.getMainLooper()).postDelayed({try{tone.release()}catch(_:Exception){}},420)
+    }catch(e:Exception){android.util.Log.w("RouteMate","Slide confirmation sound unavailable",e)}
+   }
   }
   @JavascriptInterface fun stopGps(){runOnUiThread{gpsRequested=false;getSharedPreferences(GpsTrackingService.PREFS,Context.MODE_PRIVATE).edit().clear().apply();stopService(Intent(this@MainActivity,GpsTrackingService::class.java))}}
   @JavascriptInterface fun updateTripNotification(message:String){runOnUiThread{try{val i=Intent(this@MainActivity,GpsTrackingService::class.java).apply{action=GpsTrackingService.ACTION_UPDATE_NOTIFICATION;putExtra(GpsTrackingService.EXTRA_NOTIFICATION_TEXT,message.take(140))};ContextCompat.startForegroundService(this@MainActivity,i)}catch(e:Exception){android.util.Log.w("RouteMate","Could not update trip notification",e)}}}
