@@ -38,12 +38,14 @@ class MainActivity : Activity() {
    val time=intent?.getLongExtra("time",System.currentTimeMillis())?:System.currentTimeMillis()
    val meters=intent?.getDoubleExtra("meters",-1.0)?:-1.0
    if(lat.isFinite()&&lon.isFinite())web.evaluateJavascript("window.onNativeLocation&&window.onNativeLocation($lat,$lon,$acc,$speed,$time,$meters);",null)
+   if(intent?.getBooleanExtra("dc_arrived",false)==true){val distance=intent.getIntExtra("dc_distance_m",0);web.evaluateJavascript("window.onNativeDcArrival&&window.onNativeDcArrival($time,$distance);",null)}
   }
  }
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   web=WebView(this);web.settings.javaScriptEnabled=true;web.settings.domStorageEnabled=true;web.settings.allowFileAccess=true;web.settings.allowContentAccess=true
   web.addJavascriptInterface(Bridge(),"RouteMate");web.webViewClient=object:WebViewClient(){
+   override fun onPageFinished(view:WebView?,url:String?){super.onPageFinished(view,url);if(getSharedPreferences(GpsTrackingService.PREFS,Context.MODE_PRIVATE).getBoolean("dc_arrived",false))view?.evaluateJavascript("window.onNativeDcArrival&&window.onNativeDcArrival(Date.now(),0);",null)}
    override fun shouldOverrideUrlLoading(view:WebView?,request:WebResourceRequest?):Boolean{
     val uri=request?.url?:return true
     if(uri.scheme=="file"&&uri.path?.startsWith("/android_asset/")==true)return false
@@ -125,7 +127,7 @@ class MainActivity : Activity() {
    if(::web.isInitialized)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Could not process odometer photo. Enter the value manually.');",null)
   }
  }
- override fun onResume(){super.onResume();if(::web.isInitialized)web.post{web.evaluateJavascript("window.onNativeCameraReturned&&window.onNativeCameraReturned();",null)}}
+ override fun onResume(){super.onResume();if(::web.isInitialized)web.post{web.evaluateJavascript("window.onNativeCameraReturned&&window.onNativeCameraReturned();",null);if(getSharedPreferences(GpsTrackingService.PREFS,Context.MODE_PRIVATE).getBoolean("dc_arrived",false))web.evaluateJavascript("window.onNativeDcArrival&&window.onNativeDcArrival(Date.now(),0);",null)}}
  override fun onDestroy(){if(receiverRegistered)try{unregisterReceiver(gpsReceiver)}catch(e:Exception){};if(::web.isInitialized){web.removeJavascriptInterface("RouteMate");web.stopLoading();web.destroy()};super.onDestroy()}
  @Deprecated("Deprecated") override fun onBackPressed(){if(::web.isInitialized&&web.canGoBack())web.goBack()else super.onBackPressed()}
 }
