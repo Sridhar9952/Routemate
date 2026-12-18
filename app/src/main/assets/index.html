@@ -318,7 +318,7 @@ function startNativeGps(){if(window.RouteMate&&RouteMate.startGps)RouteMate.star
 window.onNativeGpsError=(m)=>{toast(m);$('#nxT').textContent=m};
 function stopNativeGps(){if(window.RouteMate&&RouteMate.stopGps)RouteMate.stopGps()}
 const DC_LOCATION={lat:12.916942,lon:80.170093};
-const DC_ARRIVAL_RADIUS_METERS=250;
+const DC_ARRIVAL_RADIUS_METERS=30;
 let dcInsideCount=0,dcArrivalHandled=false;
 function distanceMeters(a,b,c,d){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(c-a),dn=rad(d-b),q=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q))}
 function markDcArrival(now,dcDistance){
@@ -341,7 +341,7 @@ window.onNativeLocation=(lat,lon,accuracy,speed,ts,totalM)=>{
   if(S.st==='toDC'){
    const dcDistance=distanceMeters(lat,lon,DC_LOCATION.lat,DC_LOCATION.lon);
    S.dcDistanceMeters=Math.round(dcDistance);
-   if(dcDistance<=DC_ARRIVAL_RADIUS_METERS)dcInsideCount++;else dcInsideCount=0;
+   if(dcDistance<=DC_ARRIVAL_RADIUS_METERS&&safeAccuracy<=20)dcInsideCount++;else dcInsideCount=0;
    if(dcInsideCount>=2)markDcArrival(now,dcDistance);
   }
   persistRM();renderGpsStats();if(S.st==='toDC')nxu();
