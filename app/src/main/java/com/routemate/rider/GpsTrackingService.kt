@@ -109,10 +109,10 @@ class GpsTrackingService : Service(), LocationListener {
   if (!prefs.getBoolean("active", false)) return
   if (System.currentTimeMillis() - location.time > 15000L) return
   val accuracy = if (location.hasAccuracy()) location.accuracy else 999f
-  // Distance is only accumulated from reliable movement fixes. A stationary phone can
-  // drift by 10-30 m between GPS fixes; never count that drift as trip distance.
-  if (accuracy <= 20f) {
-   if (lastLat.isNaN() || lastLon.isNaN()) {
+  // Keep a rolling GPS anchor and accumulate normal 1-second scooter movement.
+  // The previous 8 m threshold discarded most 1-second fixes at city speeds.
+  if (accuracy <= 25f) {
+   if (lastLat.isNaN() || lastLon.isNaN() || lastTime <= 0L) {
     setAnchor(location)
    } else {
     val result = FloatArray(1)
@@ -121,23 +121,22 @@ class GpsTrackingService : Service(), LocationListener {
     val seconds = (location.time - lastTime) / 1000.0
     val impliedSpeed = if (seconds > 0.0) d / seconds else 0.0
     val reportedSpeed = if (location.hasSpeed()) location.speed.toDouble() else 0.0
-    // Scooter movement: require both meaningful displacement and movement speed.
-    // If the speed sensor is unavailable, use a stricter displacement-derived threshold.
-    val moving = if (location.hasSpeed()) {
-     reportedSpeed >= 2.5 && impliedSpeed >= 1.5
-    } else {
-     impliedSpeed >= 2.8 && d >= maxOf(12.0, accuracy.toDouble())
-    }
-    val validInterval = seconds in 1.0..20.0
-    val plausibleSpeed = impliedSpeed <= 35.0
-    val meaningfulDisplacement = d >= maxOf(8.0, accuracy.toDouble() * 0.75)
-    if (validInterval && plausibleSpeed && meaningfulDisplacement && moving) {
+    val validInterval = seconds in 0.5..15.0
+    val plausibleSpeed = impliedSpeed <= 45.0
+    val gpsConfirmsMotion = location.hasSpeed() && reportedSpeed >= 1.0
+    val displacementConfirmsMotion = impliedSpeed >= 2.0 && d >= maxOf(5.0, accuracy.toDouble() * 0.55) && accuracy <= 12f
+    val moving = (gpsConfirmsMotion && impliedSpeed >= 0.7 && d >= 1.5) || displacementConfirmsMotion
+    if (validInterval && plausibleSpeed && moving) {
      meters += d
     }
-    // Re-anchor every good fix, including stationary fixes, so GPS jitter cannot
-    // accumulate over many updates and later be mistaken for real movement.
+    // Always advance the anchor after a fresh, accurate fix. This prevents
+    // stationary GPS drift from accumulating while retaining small moving segments.
     setAnchor(location)
    }
+  } else {
+   // An inaccurate fix must not be used as a distance anchor.
+   lastLat = Double.NaN; lastLon = Double.NaN; lastTime = 0L
+   prefs.edit().putBoolean("has_last", false).apply()
   }
   var dcArrivedNow = false
   var dcDistanceMeters = 0
