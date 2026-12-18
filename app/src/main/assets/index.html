@@ -242,9 +242,15 @@ async function syncRemoteTrip(){
  if(!AUTH||!S.remoteId||remoteSyncBusy)return;remoteSyncBusy=true;
  try{await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({current_stage:S.st,status:S.st==='idle'?'completed':'in_progress',home_to_dc_km:S.lg[0],dc_to_route_km:S.lg[1],delivery_area_km:S.lg[2],gps_distance_km:S.km,max_speed_kmh:S.mx,stage_timestamps:{arrived:S.tA?new Date(S.tA).toISOString():null,collected:S.tC?new Date(S.tC).toISOString():null,delivery_started:S.tD?new Date(S.tD).toISOString():null},parcel_summary:{by_service:S.P,delivered:S.A?.Delivered||0,undelivered:S.A?.Undelivered||0,rto:S.A?.['RTO / return']||0,collected:Object.values(S.P||{}).reduce((a,b)=>a+b,0)},...(S.oE?{end_odometer:S.oE,ended_at:new Date().toISOString()}: {})})});}catch(e){console.warn('Trip sync failed',e);toast('Trip saved on phone. Cloud sync pending.')}finally{remoteSyncBusy=false}
 }
+let gpsQueue=[],gpsBusy=false;try{gpsQueue=JSON.parse(localStorage.getItem('rm_gps_queue')||'[]')}catch(e){}
 async function syncGpsPoint(point){
  if(!AUTH||!S.remoteId||!point||Date.now()-lastRemoteLocationAt<5000)return;lastRemoteLocationAt=Date.now();
- try{await sb('/rest/v1/trip_locations',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({trip_id:S.remoteId,user_id:AUTH_USER.id,recorded_at:new Date(point.time).toISOString(),latitude:point.lat,longitude:point.lon,accuracy_m:point.accuracy,speed_kmh:point.speed*3.6})})}catch(e){console.warn('Location cloud sync',e)}
+ gpsQueue.push({trip_id:S.remoteId,user_id:AUTH_USER.id,recorded_at:new Date(point.time).toISOString(),latitude:point.lat,longitude:point.lon,accuracy_m:point.accuracy,speed_kmh:point.speed*3.6});
+ if(gpsQueue.length>1000)gpsQueue.splice(0,gpsQueue.length-1000);
+ if(gpsBusy)return;gpsBusy=true;
+ try{while(gpsQueue.length){const batch=gpsQueue.slice(0,50);await sb('/rest/v1/trip_locations',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(batch)});gpsQueue.splice(0,batch.length)}}
+ catch(e){console.warn('Location cloud sync will retry',e)}
+ finally{gpsBusy=false;try{localStorage.setItem('rm_gps_queue',JSON.stringify(gpsQueue))}catch(e){}}
 }
 async function uploadPendingOdoPhoto(kind){
  const file=kind==='start_odometer'?odoPhotoFile:endPhotoFile;if(!file)return;if(!AUTH||!S.remoteId)throw Error('Sign in and sync the trip before uploading odometer photos.');
@@ -293,8 +299,8 @@ $('#odoClose').onclick=()=>ov('o-odo',false);$('#o-odo').addEventListener('click
 $('#parcClose').onclick=()=>ov('o-parc',false);$('#o-parc').addEventListener('click',e=>{if(e.target.id==='o-parc')ov('o-parc',false)});
 $('#audClose').onclick=()=>ov('o-aud',false);$('#o-aud').addEventListener('click',e=>{if(e.target.id==='o-aud')ov('o-aud',false)});
 $('#odoOk').onclick=async()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;await beginTrip()}else{S.oE=v;endPhotoFile=odoPhotoFile;persistRM();try{await uploadPendingOdoPhoto('end_odometer')}catch(e){console.error(e);toast('Ending photo upload failed. Trip will remain on this phone.')}await summary()}};
-async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`,P:{},A:{},remoteId:null,tA:0,tC:0,tD:0});
- $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);startNativeGps();persistRM();
+async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`,P:{},A:{},remoteId:null,tA:0,tC:0,tD:0,nativeKm:0});
+ $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);if(window.RouteMate&&RouteMate.newGpsSession)RouteMate.newGpsSession();startNativeGps();persistRM();
  if(AUTH){try{await createRemoteTrip()}catch(e){console.error('Trip cloud creation failed',e);toast('Trip is on this phone; cloud save failed. Do not clear app data.')}}}
 const STG=['Heading to Medavakkam DC','At Dispatch Center','Collect parcels','Delivering','Audit'];
 function stageUI(){persistRM();const o={toDC:0,atDC:1,ready:2,deliv:3}[S.st];$('#steps').innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<o?'d':i===o?'c':''}"></i>`).join('');$('#stg').textContent=STG[o]||'';
@@ -313,17 +319,15 @@ function markDcArrival(now,dcDistance){
  persistRM();stageUI();toast('Arrived at Dispatch Center. Parcel collection is ready.');
  openParc();
 }
-window.onNativeLocation=(lat,lon,accuracy,speed,ts)=>{
+window.onNativeLocation=(lat,lon,accuracy,speed,ts,totalM)=>{
  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
  const safeAccuracy=Number.isFinite(Number(accuracy))?Number(accuracy):9999;
  const now=Number(ts)||Date.now();
  nativeGps={lat,lon,accuracy:safeAccuracy,speed:Math.max(0,Number(speed)||0),time:now};
  if(S.st!=='idle'&&S.st!=='done'){
-  if(lastGpsPoint){
-   const meters=distanceMeters(lastGpsPoint.lat,lastGpsPoint.lon,lat,lon),elapsed=(now-lastGpsPoint.time)/1000;
-   if(accuracy<=50&&meters>=2&&meters<=Math.max(100,Math.max(1,elapsed)*45)){
-    const km=meters/1000;S.km+=km;if(S.st==='toDC')S.lg[0]+=km;else if(S.st==='deliv')S.lg[2]+=km;
-   }
+  if(Number.isFinite(totalM)&&totalM>=0){
+   const nk=totalM/1000,delta=Math.max(0,nk-(S.nativeKm||0));S.nativeKm=nk;
+   if(delta>0){S.km+=delta;if(S.st==='toDC')S.lg[0]+=delta;else if(S.st==='deliv')S.lg[2]+=delta}
   }
   lastGpsPoint={lat,lon,time:now};S.sp=Math.round(nativeGps.speed*3.6);syncGpsPoint(nativeGps);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=accuracy;
   if(S.st==='toDC'){
