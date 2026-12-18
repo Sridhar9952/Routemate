@@ -43,7 +43,17 @@ class MainActivity : Activity() {
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   web=WebView(this);web.settings.javaScriptEnabled=true;web.settings.domStorageEnabled=true;web.settings.allowFileAccess=true;web.settings.allowContentAccess=true
-  web.addJavascriptInterface(Bridge(),"RouteMate");web.webViewClient=WebViewClient()
+  web.addJavascriptInterface(Bridge(),"RouteMate");web.webViewClient=object:WebViewClient(){
+   override fun shouldOverrideUrlLoading(view:WebView?,request:WebResourceRequest?):Boolean{
+    val uri=request?.url?:return true
+    if(uri.scheme=="file"&&uri.path?.startsWith("/android_asset/")==true)return false
+    if(uri.scheme=="https"||uri.scheme=="http"){
+     try{startActivity(Intent(Intent.ACTION_VIEW,uri))}catch(_:Exception){}
+     return true
+    }
+    return true
+   }
+  }
   web.webChromeClient=object:WebChromeClient(){override fun onShowFileChooser(v:WebView?,cb:ValueCallback<Array<Uri>>?,p:FileChooserParams?):Boolean{
    uploadCallback?.onReceiveValue(null);uploadCallback=cb
    return try{startActivityForResult(Intent(this@MainActivity,OdometerCameraActivity::class.java),43);true}
