@@ -95,16 +95,34 @@ class GpsTrackingService : Service(), LocationListener {
   if (!prefs.getBoolean("active", false)) return
   if (System.currentTimeMillis() - location.time > 15000L) return
   val accuracy = if (location.hasAccuracy()) location.accuracy else 999f
-  if (accuracy <= 30f) {
-   if (lastLat.isNaN() || lastLon.isNaN()) setAnchor(location)
-   else {
+  // Distance is only accumulated from reliable movement fixes. A stationary phone can
+  // drift by 10-30 m between GPS fixes; never count that drift as trip distance.
+  if (accuracy <= 20f) {
+   if (lastLat.isNaN() || lastLon.isNaN()) {
+    setAnchor(location)
+   } else {
     val result = FloatArray(1)
     Location.distanceBetween(lastLat, lastLon, location.latitude, location.longitude, result)
     val d = result[0].toDouble()
     val seconds = (location.time - lastTime) / 1000.0
-    val moving = location.hasSpeed() && location.speed >= 1.0f
-    val enough = if (moving) d >= 3.0 else d >= maxOf(15.0, accuracy.toDouble())
-    if (seconds > 0 && d / seconds <= 45.0 && enough) { meters += d; setAnchor(location) }
+    val impliedSpeed = if (seconds > 0.0) d / seconds else 0.0
+    val reportedSpeed = if (location.hasSpeed()) location.speed.toDouble() else 0.0
+    // Scooter movement: require both meaningful displacement and movement speed.
+    // If the speed sensor is unavailable, use a stricter displacement-derived threshold.
+    val moving = if (location.hasSpeed()) {
+     reportedSpeed >= 2.5 && impliedSpeed >= 1.5
+    } else {
+     impliedSpeed >= 2.8 && d >= maxOf(12.0, accuracy.toDouble())
+    }
+    val validInterval = seconds in 1.0..20.0
+    val plausibleSpeed = impliedSpeed <= 35.0
+    val meaningfulDisplacement = d >= maxOf(8.0, accuracy.toDouble() * 0.75)
+    if (validInterval && plausibleSpeed && meaningfulDisplacement && moving) {
+     meters += d
+    }
+    // Re-anchor every good fix, including stationary fixes, so GPS jitter cannot
+    // accumulate over many updates and later be mistaken for real movement.
+    setAnchor(location)
    }
   }
   val update = Intent(ACTION_LOCATION).setPackage(packageName).apply {
