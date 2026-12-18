@@ -17,6 +17,8 @@ import androidx.core.app.NotificationCompat
 class GpsTrackingService : Service(), LocationListener {
  companion object {
   const val ACTION_LOCATION = "com.routemate.rider.LOCATION"
+  const val ACTION_UPDATE_NOTIFICATION = "com.routemate.rider.UPDATE_NOTIFICATION"
+  const val EXTRA_NOTIFICATION_TEXT = "notification_text"
   const val PREFS = "routemate_gps"
   private const val CHANNEL_ID = "routemate_trip_location"
   private const val NOTIFICATION_ID = 71
@@ -28,11 +30,13 @@ class GpsTrackingService : Service(), LocationListener {
  private var lastLat = Double.NaN
  private var lastLon = Double.NaN
  private var lastTime = 0L
+ private var notificationText = "GPS tracking is active until the trip is ended"
 
  override fun onCreate() {
   super.onCreate()
   locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
   createNotificationChannel()
+  notificationText = prefs.getString("notification_text", notificationText) ?: notificationText
   val notification = buildNotification()
   if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
   else startForeground(NOTIFICATION_ID, notification)
@@ -44,6 +48,13 @@ class GpsTrackingService : Service(), LocationListener {
   } catch (_: Exception) {}
  }
  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+  if (intent?.action == ACTION_UPDATE_NOTIFICATION) {
+   notificationText = intent.getStringExtra(EXTRA_NOTIFICATION_TEXT)?.take(140) ?: notificationText
+   prefs.edit().putString("notification_text", notificationText).apply()
+   val updated = buildNotification()
+   if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, updated, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+   else startForeground(NOTIFICATION_ID, updated)
+  }
   return try {
    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
     sendGpsStatus("Precise location permission is required."); stopSelf(); return START_NOT_STICKY
@@ -86,9 +97,9 @@ class GpsTrackingService : Service(), LocationListener {
   return NotificationCompat.Builder(this, CHANNEL_ID)
    .setSmallIcon(android.R.drawable.ic_menu_mylocation)
    .setContentIntent(contentIntent)
-   .setContentTitle("RouteMate trip tracking")
-   .setContentText("GPS tracking is active until the trip is ended")
-   .setStyle(NotificationCompat.BigTextStyle().bigText("RouteMate is tracking trip location. End the trip in the app to stop tracking."))
+   .setContentTitle("RouteMate Rider · Trip active")
+   .setContentText(notificationText)
+   .setStyle(NotificationCompat.BigTextStyle().bigText(notificationText + ". GPS tracking continues in the background until you end the trip."))
    .setOngoing(true).setOnlyAlertOnce(true).setCategory(NotificationCompat.CATEGORY_SERVICE).build()
  }
  override fun onLocationChanged(location: Location) {
