@@ -242,9 +242,10 @@ async function loadRemoteTrips(){
  }
  rHome();
 }
+function cloudTripStatus(stage){return ({toDC:'to_dc',atDC:'at_dc',ready:'at_dc',deliv:'delivery',idle:'completed',done:'completed'})[stage]||'planned'}
 async function createRemoteTrip(){
  const d=new Date(S.t0),localDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
- const body={user_id:AUTH_USER.id,trip_date:localDate,status:'in_progress',rider_name:AUTH_USER.user_metadata?.full_name||AUTH_USER.email,trip_code:S.id,start_odometer:S.oS,started_at:d.toISOString(),current_stage:'toDC',parcel_summary:{by_service:{}}};
+ const body={user_id:AUTH_USER.id,trip_date:localDate,status:cloudTripStatus(S.st),rider_name:AUTH_USER.user_metadata?.full_name||AUTH_USER.email,trip_code:S.id,start_odometer:S.oS,started_at:d.toISOString(),current_stage:'toDC',parcel_summary:{by_service:{}}};
  const rows=await sb('/rest/v1/trips',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(body)});
  S.remoteId=rows[0].id;persistRM();
  await uploadPendingOdoPhoto('start_odometer');
@@ -253,7 +254,7 @@ async function createRemoteTrip(){
 }
 async function syncRemoteTrip(){
  if(!AUTH||!S.remoteId||remoteSyncBusy)return;remoteSyncBusy=true;
- try{await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({current_stage:S.st,status:S.st==='idle'?'completed':'in_progress',home_to_dc_km:S.lg[0],dc_to_route_km:S.lg[1],delivery_area_km:S.lg[2],gps_distance_km:S.km,max_speed_kmh:S.mx,stage_timestamps:{arrived:S.tA?new Date(S.tA).toISOString():null,collected:S.tC?new Date(S.tC).toISOString():null,delivery_started:S.tD?new Date(S.tD).toISOString():null},parcel_summary:{by_service:S.P,delivered:S.A?.Delivered||0,undelivered:S.A?.Undelivered||0,rto:S.A?.['RTO / return']||0,collected:Object.values(S.P||{}).reduce((a,b)=>a+b,0)},...(S.oE?{end_odometer:S.oE,ended_at:new Date().toISOString()}: {})})});}catch(e){console.warn('Trip sync failed',e);toast('Trip saved on phone. Cloud sync pending.')}finally{remoteSyncBusy=false}
+ try{await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({current_stage:S.st,status:cloudTripStatus(S.st),home_to_dc_km:S.lg[0],dc_to_route_km:S.lg[1],delivery_area_km:S.lg[2],gps_distance_km:S.km,max_speed_kmh:S.mx,stage_timestamps:{arrived:S.tA?new Date(S.tA).toISOString():null,collected:S.tC?new Date(S.tC).toISOString():null,delivery_started:S.tD?new Date(S.tD).toISOString():null},parcel_summary:{by_service:S.P,delivered:S.A?.Delivered||0,undelivered:S.A?.Undelivered||0,rto:S.A?.['RTO / return']||0,collected:Object.values(S.P||{}).reduce((a,b)=>a+b,0)},...(S.oE?{end_odometer:S.oE,ended_at:new Date().toISOString()}: {})})});}catch(e){console.warn('Trip sync failed',e);toast('Trip saved on phone. Cloud sync pending.')}finally{remoteSyncBusy=false}
 }
 let gpsQueue=[],gpsBusy=false;try{gpsQueue=JSON.parse(localStorage.getItem('rm_gps_queue')||'[]')}catch(e){}
 async function syncGpsPoint(point){
