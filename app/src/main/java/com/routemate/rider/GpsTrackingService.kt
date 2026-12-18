@@ -188,7 +188,7 @@ class GpsTrackingService : Service(), LocationListener {
    } else dcInsideCount = 0
   } else if (stage != "toDC") dcInsideCount = 0
 
-  if (accuracy <= 25f && stage == "ready" && !prefs.getBoolean("delivery_started", false)) {
+  if (accuracy <= 25f && stage == "departed" && !prefs.getBoolean("delivery_started", false)) {
    val distance = FloatArray(1)
    Location.distanceBetween(location.latitude, location.longitude, 12.950008, 80.235132, distance)
    deliveryDistanceMeters = distance[0].toInt()
@@ -204,7 +204,7 @@ class GpsTrackingService : Service(), LocationListener {
      deliveryInsideCount = 0
     }
    } else deliveryInsideCount = 0
-  } else if (stage != "ready") deliveryInsideCount = 0
+  } else if (stage != "departed") deliveryInsideCount = 0
 
   if (accuracy <= 20f && stage == "deliv" && !prefs.getBoolean("home_arrived", false)) {
    val distance = FloatArray(1)
