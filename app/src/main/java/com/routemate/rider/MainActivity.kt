@@ -15,6 +15,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Color
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Handler
@@ -49,7 +50,7 @@ class MainActivity : Activity() {
  }
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
-  web=WebView(this);web.settings.javaScriptEnabled=true;web.settings.domStorageEnabled=true;web.settings.allowFileAccess=true;web.settings.allowContentAccess=true
+  web=WebView(this);web.setBackgroundColor(Color.rgb(11,31,75));web.settings.javaScriptEnabled=true;web.settings.domStorageEnabled=true;web.settings.allowFileAccess=true;web.settings.allowContentAccess=true
   web.addJavascriptInterface(Bridge(),"RouteMate");web.webViewClient=object:WebViewClient(){
    override fun onPageFinished(view:WebView?,url:String?){super.onPageFinished(view,url);replayNativeEvents(view)}
    override fun shouldOverrideUrlLoading(view:WebView?,request:WebResourceRequest?):Boolean{
@@ -86,10 +87,10 @@ class MainActivity : Activity() {
   @JavascriptInterface fun playUiSound(){
    runOnUiThread{
     try{
-     val tone=ToneGenerator(AudioManager.STREAM_MUSIC,100)
-     tone.startTone(ToneGenerator.TONE_PROP_ACK,220)
-     Handler(Looper.getMainLooper()).postDelayed({try{tone.startTone(ToneGenerator.TONE_PROP_BEEP,190)}catch(_:Exception){}},115)
-     Handler(Looper.getMainLooper()).postDelayed({try{tone.release()}catch(_:Exception){}},420)
+     val tone=ToneGenerator(AudioManager.STREAM_ALARM,100)
+     tone.startTone(ToneGenerator.TONE_PROP_ACK,260)
+     Handler(Looper.getMainLooper()).postDelayed({try{tone.startTone(ToneGenerator.TONE_PROP_BEEP2,280)}catch(_:Exception){}},150)
+     Handler(Looper.getMainLooper()).postDelayed({try{tone.release()}catch(_:Exception){}},520)
     }catch(e:Exception){android.util.Log.w("RouteMate","Slide confirmation sound unavailable",e)}
    }
   }
