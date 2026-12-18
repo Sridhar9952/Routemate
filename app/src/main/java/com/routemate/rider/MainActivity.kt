@@ -89,7 +89,13 @@ class MainActivity : Activity() {
   if(r!=43&&r!=44)return
   val uri=if(c==RESULT_OK){if(r==44)d?.data else d?.data}else null
   uploadCallback?.onReceiveValue(if(uri!=null)arrayOf(uri)else null);uploadCallback=null
-  if(uri!=null)runOdometerOcr(uri)else if(::web.isInitialized)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Camera was cancelled. Please try again.');",null)
+  if(::web.isInitialized){
+   web.post {
+    web.evaluateJavascript("window.onNativeCameraReturned&&window.onNativeCameraReturned();",null)
+    if(uri==null)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Camera was cancelled. You can retry or enter the reading manually.');",null)
+   }
+  }
+  if(uri!=null)runOdometerOcr(uri)
  }
  private fun runOdometerOcr(uri:Uri){
   try{
@@ -108,6 +114,7 @@ class MainActivity : Activity() {
    if(::web.isInitialized)web.evaluateJavascript("window.onNativeOdometerError&&window.onNativeOdometerError('Could not process odometer photo. Enter the value manually.');",null)
   }
  }
+ override fun onResume(){super.onResume();if(::web.isInitialized)web.post{web.evaluateJavascript("window.onNativeCameraReturned&&window.onNativeCameraReturned();",null)}}
  override fun onDestroy(){if(receiverRegistered)try{unregisterReceiver(gpsReceiver)}catch(e:Exception){};if(::web.isInitialized){web.removeJavascriptInterface("RouteMate");web.stopLoading();web.destroy()};super.onDestroy()}
  @Deprecated("Deprecated") override fun onBackPressed(){if(::web.isInitialized&&web.canGoBack())web.goBack()else super.onBackPressed()}
 }
