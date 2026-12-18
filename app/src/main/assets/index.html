@@ -360,6 +360,7 @@ function markDcArrival(now,dcDistance){
  updateNativeTripNotification('Arrived at Medavakkam DC · Runsheet entry is ready');
  toast('Arrived at Medavakkam Dispatch Center. Tap Enter Runsheet when ready.');
 }
+window.onNativeDcArrival=(timestamp,distance)=>markDcArrival(Number(timestamp)||Date.now(),Number(distance)||Number(S.dcDistanceMeters||0));
 window.onNativeLocation=(lat,lon,accuracy,speed,ts,totalM)=>{
  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
  const safeAccuracy=Number.isFinite(Number(accuracy))?Number(accuracy):9999;
