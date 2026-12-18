@@ -292,7 +292,7 @@ async function createRemoteTrip(){
 }
 async function syncRemoteTrip(){
  if(!AUTH||!S.remoteId||remoteSyncBusy)return;remoteSyncBusy=true;
- try{await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({current_stage:cloudTripStage(S.st),status:cloudTripStatus(S.st),home_to_dc_km:S.lg[0],dc_to_route_km:S.lg[1],delivery_area_km:S.lg[2],gps_distance_km:S.km,max_speed_kmh:S.mx,stage_timestamps:{arrived:S.tA?new Date(S.tA).toISOString():null,collected:S.tC?new Date(S.tC).toISOString():null,delivery_started:S.tD?new Date(S.tD).toISOString():null},parcel_summary:{by_service:S.P,delivered:S.A?.Delivered||0,undelivered:S.A?.Undelivered||0,rto:S.A?.['RTO / return']||0,collected:Object.values(S.P||{}).reduce((a,b)=>a+b,0),runsheet_number:S.runsheetNumber||'',runsheet_id:S.runsheetId||null,attendance:S.attendance||'Present'},...(S.oE?{end_odometer:S.oE,ended_at:new Date().toISOString()}: {})})});}catch(e){console.warn('Trip sync failed',e);toast('Trip saved on phone. Cloud sync pending.')}finally{remoteSyncBusy=false}
+ try{await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({current_stage:cloudTripStage(S.st),status:cloudTripStatus(S.st),home_to_dc_km:S.lg[0],dc_to_route_km:S.lg[1],delivery_area_km:S.lg[2],gps_distance_km:S.km,max_speed_kmh:S.mx,stage_timestamps:{arrived:S.tA?new Date(S.tA).toISOString():null,collected:S.tC?new Date(S.tC).toISOString():null,delivery_started:S.tD?new Date(S.tD).toISOString():null,home_arrived:S.tHome?new Date(S.tHome).toISOString():null},avg_speed_kmh:S.t0?Math.round(S.km/Math.max((Date.now()-S.t0)/3600000,0.01)*10)/10:0,parcel_summary:{by_service:S.P,delivered:S.A?.Delivered||0,undelivered:S.A?.Undelivered||0,rto:S.A?.['RTO / return']||0,collected:Object.values(S.P||{}).reduce((a,b)=>a+b,0),runsheet_number:S.runsheetNumber||'',runsheet_id:S.runsheetId||null,attendance:S.attendance||'Present'},...(S.oE?{end_odometer:S.oE,ended_at:new Date().toISOString()}: {})})});}catch(e){console.warn('Trip sync failed',e);toast('Trip saved on phone. Cloud sync pending.')}finally{remoteSyncBusy=false}
 }
 let gpsQueue=[],gpsBusy=false;try{gpsQueue=JSON.parse(localStorage.getItem('rm_gps_queue')||'[]')}catch(e){}
 async function syncGpsPoint(point){
@@ -354,7 +354,7 @@ $('#parcClose').onclick=()=>ov('o-parc',false);$('#o-parc').addEventListener('cl
 function closeAudit(){persistRM();ov('o-aud',false);restoreWorkflowUI()}
 $('#audClose').onclick=closeAudit;$('#o-aud').addEventListener('click',e=>{if(e.target.id==='o-aud')closeAudit()});
 $('#odoOk').onclick=async()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;await beginTrip()}else{S.oE=v;endPhotoFile=odoPhotoFile;persistRM();try{await uploadPendingOdoPhoto('end_odometer')}catch(e){console.error(e);toast('Ending photo upload failed. Trip will remain on this phone.')}await summary()}};
-async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}-${p(n.getSeconds())}`,P:{},A:{},remoteId:null,tA:0,tC:0,tD:0,nativeKm:0,homeReached:false});dcInsideCount=0;deliveryInsideCount=0;homeInsideCount=0;dcArrivalHandled=false;deliveryStartHandled=false;homeArrivalHandled=false;
+async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}-${p(n.getSeconds())}`,P:{},A:{},remoteId:null,tA:0,tC:0,tD:0,nativeKm:0,homeReached:false,tHome:0});dcInsideCount=0;deliveryInsideCount=0;homeInsideCount=0;dcArrivalHandled=false;deliveryStartHandled=false;homeArrivalHandled=false;
  $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);if(window.RouteMate&&RouteMate.newGpsSession)RouteMate.newGpsSession();updateNativeTripStage('toDC');startNativeGps();persistRM();
  if(AUTH){try{await createRemoteTrip()}catch(e){console.error('Trip cloud creation failed',e);toast('Trip is on this phone; cloud save failed. Do not clear app data.')}}}
 const STG=['Heading to Medavakkam DC','Arrived at Dispatch Center','Enter Runsheet','Start delivery','Complete trip'];
@@ -397,13 +397,13 @@ function markDcArrival(now,dcDistance){
 }
 function markDeliveryStart(now,distance){
  if(S.st!=='ready'||deliveryStartHandled)return;
- deliveryStartHandled=true;S.st='deliv';S.tD=now;S.homeReached=false;homeArrivalHandled=false;
+ deliveryStartHandled=true;S.st='deliv';S.tD=now;S.tHome=0;S.homeReached=false;homeArrivalHandled=false;
  persistRM();stageUI();syncRemoteTrip();updateNativeTripNotification('Perungudi reached · Delivery started automatically');playUiSound();
  toast('Perungudi delivery area reached. Delivery started automatically.');
 }
 function markHomeArrival(now,distance){
  if(S.st!=='deliv'||homeArrivalHandled)return;
- homeArrivalHandled=true;S.homeReached=true;S.homeDistanceMeters=Math.round(distance);
+ homeArrivalHandled=true;S.homeReached=true;S.tHome=now;S.homeDistanceMeters=Math.round(distance);
  persistRM();stageUI();syncRemoteTrip();updateNativeTripNotification('Reached home · End Trip is now enabled');playUiSound();
  toast('Reached home. End Trip is now enabled.');
 }
@@ -416,6 +416,7 @@ window.onNativeLocation=(lat,lon,accuracy,speed,ts,totalM)=>{
  nativeGps={lat,lon,accuracy:safeAccuracy,speed:Math.max(0,Number(speed)||0),time:now};
  if(S.st!=='idle'&&S.st!=='done'){
   if(Number.isFinite(totalM)&&totalM>=0){
+   if(!Number.isFinite(S.nativeKm))S.nativeKm=Math.max(0,Number(S.km||0))*1000;
    const nk=totalM/1000,delta=Math.max(0,nk-(S.nativeKm||0));S.nativeKm=nk;
    if(delta>0){S.km+=delta;if(S.st==='toDC')S.lg[0]+=delta;else if(S.st==='atDC'||S.st==='ready')S.lg[1]+=delta;else if(S.st==='deliv')S.lg[2]+=delta}
   }
@@ -498,7 +499,7 @@ function au(){const ok=sum(S.A)===sum(S.P),m=$('#amsg');m.className='chip '+(ok?
 $('#asave').onclick=async()=>{try{if(AUTH&&S.runsheetId)await sb('/rest/v1/runsheets?id=eq.'+S.runsheetId,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({delivered:Number(S.A.Delivered||0),undelivered:Number(S.A.Undelivered||0),rto:Number(S.A['RTO / return']||0)})})}catch(e){toast('Runsheet audit sync pending: '+e.message)}ov('o-aud',false);S.pend='end';persistRM();openOdo()};
 /* summary */
 function summary(){clearInterval(timer);const sim=Date.now()-S.t0,s=new Date(S.t0),e=new Date(),od=S.oE-S.oS,L=od/MIL,h=sim/3600000;
- S.rec={tA:sm(S.tA),tC:sm(S.tC),tD:sm(S.tD),id:S.id,d:s,e,km:od,odo:od,gps:S.km,del:S.A.Delivered,und:S.A.Undelivered,rto:S.A['RTO / return'],pick:0,col:sum(S.P),top:S.mx,avg:Math.round(S.km/h),lg:S.lg.slice(),oS:S.oS,oE:S.oE,P:{...S.P},runsheetNumber:S.runsheetNumber||'',runsheetId:S.runsheetId||null,attendance:S.attendance||'Present'};
+ S.rec={tA:sm(S.tA),tC:sm(S.tC),tD:sm(S.tD),tHome:sm(S.tHome),id:S.id,d:s,e,km:od,odo:od,gps:S.km,del:S.A.Delivered,und:S.A.Undelivered,rto:S.A['RTO / return'],pick:0,col:sum(S.P),top:S.mx,avg:Math.round(S.km/h),lg:S.lg.slice(),oS:S.oS,oE:S.oE,P:{...S.P},runsheetNumber:S.runsheetNumber||'',runsheetId:S.runsheetId||null,attendance:S.attendance||'Present'};
  $('#sumBody').innerHTML=`<div class="card" style="margin:0 0 10px"><dl><dt>Started</dt><dd>${t12(s)}</dd><dt>Ended</dt><dd>${t12(e)}</dd><dt>Time on duty</dt><dd>${dur(sim)}</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Starting odometer</dt><dd>${S.oS}</dd><dt>Ending odometer</dt><dd>${S.oE}</dd><dt>Distance by odometer</dt><dd>${od} km</dd><dt>Distance by GPS</dt><dd>${f2(S.km)} km</dd><dt>Home to DC</dt><dd>${S.lg[0].toFixed(1)} km</dd><dt>DC to delivery area</dt><dd>${S.lg[1].toFixed(1)} km</dd><dt>Inside delivery area</dt><dd>${S.lg[2].toFixed(1)} km</dd><dt>Top / average speed</dt><dd>${S.mx} / ${S.rec.avg} km/h</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Collected</dt><dd>${sum(S.P)}</dd><dt>Delivered</dt><dd>${S.rec.del}</dd><dt>Undelivered</dt><dd>${S.rec.und}</dd><dt>RTO / return</dt><dd>${S.rec.rto}</dd><dt>Fuel used (est.)</dt><dd>${L.toFixed(2)} L</dd><dt>Fuel cost (est.)</dt><dd>₹${(L*PRICE).toFixed(0)}</dd><dt>Attendance</dt><dd>Present</dd></dl></div>`;ov('o-sum')}
