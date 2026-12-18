@@ -38,6 +38,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 #dock{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;justify-content:center;padding:0 16px;z-index:10;pointer-events:none}
 #dock>div{width:100%;max-width:448px;pointer-events:auto}
 .dock-action{width:100%;height:60px;border:0;border-radius:30px;background:linear-gradient(135deg,#1768d5,#0e9f6e);color:#fff;font:800 16px system-ui;box-shadow:0 8px 20px rgba(11,31,75,.22);cursor:pointer}.dock-action:active{transform:scale(.99)}
+.dock-status{min-height:56px;padding:12px 18px;border-radius:28px;background:#e8eef9;color:#0b1f4b;display:flex;align-items:center;justify-content:center;text-align:center;font:700 14px system-ui;box-shadow:0 6px 18px rgba(11,31,75,.12)}
 .sl{position:relative;height:60px;border-radius:30px;background:var(--c);box-shadow:0 8px 20px rgba(11,31,75,.22);overflow:hidden}
 .sl.g{--c:#0E9F6E}.sl.b{--c:#1F4FD8}.sl.r{--c:#D7263D}
 .sl span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:700;pointer-events:none;padding-left:40px}
@@ -188,7 +189,7 @@ input:focus{border-color:#2453d4;box-shadow:0 0 0 3px rgba(36,83,212,.12)}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const PRICE=100.8,MIL=40,PLAN=[6.2,7.8],RATE=800,F=40;
-const f2=n=>n.toFixed(2),t12=d=>d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),dt=d=>d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+const asDate=d=>d instanceof Date?d:new Date(d),f2=n=>Number(n||0).toFixed(2),t12=d=>{const v=asDate(d);return Number.isNaN(v.getTime())?'--':v.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})},dt=d=>{const v=asDate(d);return Number.isNaN(v.getTime())?'--':v.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})};
 const CL=['Lenskart','FNP','SAVANA','Asaya','Newme','Other'],LG={Lenskart:'data:image/webp;base64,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',FNP:'data:image/webp;base64,UklGRvgEAABXRUJQVlA4IOwEAABwGwCdASqAAIAAPmEwlEekIyIhI5JKGIAMCUAa1MJn3/5nldfBfreQvPXyj3S68wH7LerR/kPVX6AH9A/zPWgegf+unpkeyh+53pXUhb8l+VQy8/Pfk5yZyxa6Hwo/6D0P0rMy/yfvo/QrH+wSewULtP+tYw95L9dIsHSUidnSKVNSKa95QphbW/IHlxlnS6KbzDRomsg/oTpo+MqAtxxFRuoC4aEu3SQpa3p6LqULWKsZXq2cP7DpmzTJ4XZrFJU7NeZDCc6WhQbYSQ3kawG8iegNt8+gLz6avjpLGGns/rn8nAAA/ubO3/1ib/ru//nd/vR6w702gAAADn2pOvxTi86Srp/pV3anz559PihBODzxQkTvVfLg6WXcUH+qH/ORuBvtts/N+UIXX3n+zvDj5t8e4FYTytywfLPpSYXXOSP72jgM3Oiu5scSrhRJIm9Nd9QIJ//ljHPkTV2lGtVnFEAkswpGD7yTw2YMGSO0352nU5b2ObIeYDvBPJke/Mp61qib0ub24jXt2h7qtnvQkygFK0KHrwzvOsd+gklx1e1h3ZU5Tt8bbWRjU4XyLXyTmXxUJHTLy+o+vBsud/8aE3BsjswEU7wR7sBr3Rnu/N6feR3+1o50IwfMH49G/BR1ZzkrNiy+HknHoQFZaU2WKQaJNLU58vcxauq00Aap/MOlf5Rqm6ZZLUc91151sVMvKAUaQa6n27V6JpQW0VIV/Q2XR5P+RWYGVkaI+kcQLXbFJT4kBqMP+IC2Z4TP3D6Ef86WuC9YZ2DFHzkIOJyX6/wi5OGM+C55YbkH9ecAXE2ri9Id/FF09yT9hijmd0P7FXs16vijDZMsvl9CjIwKfjqG6Oeu9Vqu3HVlQdrCh5JW/E6/l3srDRZ58mMsPpt7gA+CxSLN3EGeGLaS5+mwbn2GF7VFVi3J6dzt8XhW3E6jqp/qPe/8kiUU8lGR+Uk95FMt/GtIm7UD3LjScHX/HyuB8yHH20fBgjrCC3blbsh0eVGfk2uwXSSLz+2OUR9FLR4gSyf0Vonxab+F4/VkJ/FXQwzgAdMlVhMEcQSpPYssD2Oc+OEBOjyNZwahs3B0AAfbZFhYJkdepVbjpfS/80LBXEdObemyNPxCTDxeCGc87Ul7GJo5gkT1DnUQzp7v2xNZh36VfiLRyBYQUOuprzUzG/dZ5IRbYGGoZ9/8g/9k0F9VtfnX162O5xv1jeSMsvq7S5dgfGeyrk6TCqQw+MElgsD5PpmXRRj5ceMPSJUc3xDeo2+z0WkXGKb4Y6jVZPK4I1XkNaoBdL3nLUtThPN0RHZUC/hihZguljhalIVdIlrbi6qrFP8CzmosJULHkixDxX6QWGGfCBDe1RbDbRlEn8AgUUEk/k3kFl2YqoMVe8qNNpYFg7aiKT5EdDCQr1Nalt7eE9w9rL+d9fvLJDBZ3sYUN7VzXcxb9ka0setq/T1FqB+IqBNDwk2vYQhh+kDZ9wIMxfG2dixQlNgXVh1ynF752q/PqICqwxQnQ/uHiF1IG9+u52QSABC4abR4kjYOWVN8NGsfF+/EavyjrpVrrkppj2DY6UbC4cAXRFT0eChETvhJ9D/P3tbO0x1kZaGTvcN+M1twBJlXJQ0kHAOKmiLPmpQ77VRZhnD7ABepE3Rm2KYPcLrsAV7cf1Epga8E7bTM0AAAAAA=',SAVANA:'data:image/webp;base64,UklGRqYDAABXRUJQVlA4IJoDAABwFgCdASqAAIAAPmEwlEekIyIhJZi4UIAMCWVu4XPpsn+A/IzlqtBfAbYD9M/UB+qv7Aezh+uXuA8iD0QPYA9AD9XfSq/Zv4If2m/bP4B/2c1dxc/9a6FVE396zif6MZSD9U0g/CDFys3L0t7Bn62dZURDZ1Q6Ubm2YA7nVDR54XoO07dX6eRssvOjnl8QSCLSIq0d9ukOGmjrbIdNTr/mpX+EBfcNQNODebH1UrgTo7dkmzqh0o3NswB1gAD+/mEj//9uz+uz+uz/U9//+WfCJ/bAk7SMUoENEu1GEzINn3aBY8N1WKQBJWf1SA6/Fo/v+rp/iyQTgG0WM9mtFfDbVSE3SFo96gkYPT3koWVVmB/XKPp7b3v0C7P/a89MOKpWApS7fDwzgnYHopAul22Lucuvpd4t/znbNOx2QYTPAa6Bp/nKBTYuCc6fGUNm/yJfGNYylKnQUgWf014LVp9fQQeP9EOeUQ+dPLnzMsASDOts28NzAODTVVv/SRxBYa1mRyHf/gz5pgTuRTNRyA8xqgD1qIUYCpFrm/2rj/MxnVhuzsgz/PcCOyUf+a//7O5ENSXhRzr+0G8EAc7DM+UUCOPCn5NDWLxU5CK2oRuJwebq8KunGDTa/moT5oen4/k7jTtCAIQL+fy3mQ4f/uh5barSPFXSKboASLoDrvG40Y3h2MGAVyoxfbDY4f2/n/GDPbLwKJITTAhmdR5FE76bbpEnu2WUtyH647WU8YC8aYENcHfZ5YGyYau+/MXY/k7qtYASZ8oxPgXL1m5e6n4iKf+yjDSp8GHAq97NVpZLS6Skmk2Aqpjp9nhY5OG99+66EzpZmcEFI4ILlPmOL7a4sSoz/P0lezqKhjHZuLCal61a5u876qxZRCXk+nPkzN+lkTb8uufnx0Hi7LuDDd2gK30O6PL/ml5kLjsbbs9FBQ8/GT9aVxkE3frQJYYNUzyGAbTIJ+5KrXd5nTTSuQbW/EpEfzDZncvNpa2Si1yJX13SZfPglyIVxhyoTFZzTFfIxi/WlKNEkWtJhvNPVhiKN+4fvPuxwHxsT2Kjf7EE4M2mjlFXwvnK1o8sVUlZMnnidsY0ERNRBbctt31VIylVBy3J5+Z2tIvMZs2mQ35riGWqtSpIGHmu8LFsNmBii+roIfb+8WMJMS7fh+JnbwdndmV+0HA54CzjcwzsRk8u7BGInonw9s3/r0FhQOWlSV8N395K2TDQAAAA',Asaya:'data:image/webp;base64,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',Newme:'data:image/webp;base64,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'},CLR={Lenskart:'#1B1464',FNP:'#8A9A12',SAVANA:'#F5B21B',Asaya:'#6B3A2A',Newme:'#1E9E5A',Other:'#5A6683'};
 const lg=(k,z)=>CL.includes(k)?(LG[k]?`<span class="lg"${z?` style="width:${z}px;height:${z}px"`:''}><img alt="${k}" src="${LG[k]}"></span>`:'<span class="lg o">…</span>'):'',lgi=k=>LG[k]?`<img alt="${k}" src="${LG[k]}">`:'';
 const sm=x=>new Date(x);
@@ -208,26 +209,45 @@ function dock(kind,label,cb){const d=$('#dockIn');if(!kind){d.innerHTML='';retur
  d.innerHTML=`<div class="sl ${kind}"><input type="range" min="0" max="100" value="0" aria-label="${label}"><span>${label}</span></div>`;const i=d.querySelector('input');let done=false,committed=false;
  const reset=()=>{if(!done){i.value='0';i.style.setProperty('--p','0%')}};
  i.oninput=()=>i.style.setProperty('--p',i.value+'%');
- const end=()=>{if(done||committed)return;if(+i.value>=96){done=true;committed=true;d.innerHTML='';try{cb()}catch(e){console.error(e);toast('Action failed. Please try again.');restoreWorkflowUI()}}else reset()};
+ const end=()=>{if(done||committed)return;if(+i.value>=96){done=true;committed=true;d.innerHTML='';playUiSound();try{Promise.resolve(cb()).catch(e=>{console.error(e);toast('Action failed: '+(e.message||'Please try again.'));restoreWorkflowUI()})}catch(e){console.error(e);toast('Action failed. Please try again.');restoreWorkflowUI()}}else reset()};
  i.onchange=end;i.onpointerup=end;i.ontouchend=end;i.onpointercancel=reset;i.onblur=()=>{if(!done)reset()};
 }
+function dockStatus(label){const d=$('#dockIn');$('#dock').style.display='flex';d.innerHTML='<div class="dock-status">'+label+'</div>'}
 /* login */
 const sessionKey='rm_supabase_session_v1';
-let SB=null,AUTH=null,AUTH_USER=null,odoPhotoFile=null,endPhotoFile=null,remoteSyncBusy=false,lastRemoteLocationAt=0;
+let SB=null,AUTH=null,AUTH_USER=null,odoPhotoFile=null,endPhotoFile=null,remoteSyncBusy=false,lastRemoteLocationAt=0,remoteTripPromise=null,authRefreshPromise=null;
 const CONFIG_URL='https://routemate-rider-api.vsridharbcom.workers.dev/config';
 async function initBackend(){
  try{const c=await fetch(CONFIG_URL,{cache:'no-store'});if(!c.ok)throw Error('Backend configuration unavailable');SB=await c.json();if(!SB.supabaseUrl||!SB.supabasePublishableKey)throw Error('Backend configuration incomplete');}
  catch(e){$('#authMsg').textContent='Cannot reach secure backend. Check internet and try again.';throw e;}
 }
 function authHeaders(extra={}){return {apikey:SB.supabasePublishableKey,Authorization:'Bearer '+(AUTH?.access_token||SB.supabasePublishableKey),...extra}}
-async function sb(path,opts={}){const r=await fetch(SB.supabaseUrl+path,{...opts,headers:{...authHeaders(),...(opts.headers||{})}});const tx=await r.text();let data=null;try{data=tx?JSON.parse(tx):null}catch{}if(!r.ok)throw Error(data?.msg||data?.message||data?.error_description||data?.hint||tx||('Backend error '+r.status));return data}
+async function refreshAuthSession(){
+ if(!AUTH?.refresh_token)throw Error('Your login session expired. Please sign in again.');
+ if(authRefreshPromise)return authRefreshPromise;
+ authRefreshPromise=(async()=>{
+  const r=await fetch(SB.supabaseUrl+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SB.supabasePublishableKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:AUTH.refresh_token})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.access_token)throw Error(d.msg||d.message||d.error_description||'Session refresh failed. Please sign in again.');
+  await saveAuth(d);AUTH_USER=d.user||AUTH_USER;return d;
+ })();
+ try{return await authRefreshPromise}finally{authRefreshPromise=null}
+}
+async function sb(path,opts={}){
+ if(AUTH?.expires_at&&AUTH.expires_at*1000<Date.now()+45000)await refreshAuthSession();
+ const send=()=>fetch(SB.supabaseUrl+path,{...opts,headers:{...authHeaders(),...(opts.headers||{})}});
+ let r=await send();
+ if(r.status===401&&AUTH?.refresh_token){await refreshAuthSession();r=await send()}
+ const tx=await r.text();let data=null;try{data=tx?JSON.parse(tx):null}catch{}
+ if(!r.ok)throw Error(data?.msg||data?.message||data?.error_description||data?.hint||tx||('Backend error '+r.status));return data
+}
 async function authCall(path,body){const r=await fetch(SB.supabaseUrl+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB.supabasePublishableKey,'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.msg||d.message||d.error_description||'Authentication failed');return d}
 async function saveAuth(a){if(!a.expires_at&&a.expires_in)a.expires_at=Math.floor(Date.now()/1000)+a.expires_in;AUTH=a;AUTH_USER=a.user;localStorage.setItem(sessionKey,JSON.stringify(a));}
 async function restoreAuth(){try{const a=JSON.parse(localStorage.getItem(sessionKey)||'null');if(!a?.refresh_token)return false;let current=a;if(a.expires_at&&a.expires_at*1000<Date.now()+60000){current=await authCall('token?grant_type=refresh_token',{refresh_token:a.refresh_token});await saveAuth(current)}else{AUTH=current;AUTH_USER=current.user}const r=await fetch(SB.supabaseUrl+'/auth/v1/user',{headers:authHeaders()});if(!r.ok){localStorage.removeItem(sessionKey);AUTH=null;AUTH_USER=null;return false}AUTH_USER=await r.json();return true}catch(e){localStorage.removeItem(sessionKey);AUTH=null;AUTH_USER=null;return false}}
 async function upsertProfile(){if(!AUTH_USER)return;await sb('/rest/v1/profiles?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:AUTH_USER.id,full_name:AUTH_USER.user_metadata?.full_name||AUTH_USER.email?.split('@')[0]||'Rider'})})}
 async function loadRemoteTrips(){
  const rows=await sb('/rest/v1/trips?select=*&order=started_at.desc');
- TR=rows.map(t=>({remoteId:t.id,id:t.trip_code||t.id,d:new Date(t.started_at||t.trip_date),e:t.ended_at?new Date(t.ended_at):new Date(),tA:t.stage_timestamps?.arrived?new Date(t.stage_timestamps.arrived):null,tC:t.stage_timestamps?.collected?new Date(t.stage_timestamps.collected):null,tD:t.stage_timestamps?.delivery_started?new Date(t.stage_timestamps.delivery_started):null,odo:Number(t.end_odometer||0)-Number(t.start_odometer||0),gps:Number(t.gps_distance_km||0),km:Number(t.gps_distance_km||0),del:Number(t.parcel_summary?.delivered||0),und:Number(t.parcel_summary?.undelivered||0),rto:Number(t.parcel_summary?.rto||0),col:Number(t.parcel_summary?.collected||0),top:Number(t.max_speed_kmh||0),avg:Number(t.avg_speed_kmh||0),oS:Number(t.start_odometer||0),oE:Number(t.end_odometer||0),P:t.parcel_summary?.by_service||{},runsheetNumber:t.parcel_summary?.runsheet_number||'',runsheetId:t.parcel_summary?.runsheet_id||null,attendance:t.parcel_summary?.attendance||'Present',lg:[Number(t.home_to_dc_km||0),Number(t.dc_to_route_km||0),Number(t.delivery_area_km||0)],A:{Delivered:Number(t.parcel_summary?.delivered||0),Undelivered:Number(t.parcel_summary?.undelivered||0),'RTO / return':Number(t.parcel_summary?.rto||0)},status:t.status}));
+ TR=rows.map(t=>({remoteId:t.id,id:t.trip_code||t.id,d:new Date(t.started_at||t.trip_date),e:t.ended_at?new Date(t.ended_at):null,tA:t.stage_timestamps?.arrived?new Date(t.stage_timestamps.arrived):null,tC:t.stage_timestamps?.collected?new Date(t.stage_timestamps.collected):null,tD:t.stage_timestamps?.delivery_started?new Date(t.stage_timestamps.delivery_started):null,odo:t.ended_at&&t.end_odometer!=null?Math.max(0,Number(t.end_odometer)-Number(t.start_odometer||0)):0,gps:Number(t.gps_distance_km||0),km:Number(t.gps_distance_km||0),del:Number(t.parcel_summary?.delivered||0),und:Number(t.parcel_summary?.undelivered||0),rto:Number(t.parcel_summary?.rto||0),col:Number(t.parcel_summary?.collected||0),top:Number(t.max_speed_kmh||0),avg:Number(t.avg_speed_kmh||0),oS:Number(t.start_odometer||0),oE:Number(t.end_odometer||0),P:t.parcel_summary?.by_service||{},runsheetNumber:t.parcel_summary?.runsheet_number||'',runsheetId:t.parcel_summary?.runsheet_id||null,attendance:t.parcel_summary?.attendance||'Present',lg:[Number(t.home_to_dc_km||0),Number(t.dc_to_route_km||0),Number(t.delivery_area_km||0)],A:{Delivered:Number(t.parcel_summary?.delivered||0),Undelivered:Number(t.parcel_summary?.undelivered||0),'RTO / return':Number(t.parcel_summary?.rto||0)},status:t.status}));
  const active=rows.find(t=>!['completed','cancelled'].includes(String(t.status||'').toLowerCase()));
  if(active){
   const localMatches=S.st!=='idle'&&S.remoteId&&S.remoteId===active.id;
@@ -252,13 +272,23 @@ function cloudTripStatus(stage){
  return ({toDC:'to_dc',atDC:'at_dc',ready:'at_dc',deliv:'delivery',idle:'completed',done:'completed'})[uiTripStage(stage)]||'planned';
 }
 async function createRemoteTrip(){
- const d=new Date(S.t0),localDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
- const body={user_id:AUTH_USER.id,trip_date:localDate,status:cloudTripStatus(S.st),rider_name:AUTH_USER.user_metadata?.full_name||AUTH_USER.email,trip_code:S.id,start_odometer:S.oS,started_at:d.toISOString(),current_stage:cloudTripStage(S.st),parcel_summary:{by_service:{}}};
- const rows=await sb('/rest/v1/trips',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(body)});
- S.remoteId=rows[0].id;persistRM();
- await uploadPendingOdoPhoto('start_odometer');
- await syncRemoteTrip();
- return S.remoteId;
+ if(!AUTH||!AUTH_USER)throw Error('Sign in before syncing this trip.');
+ if(S.remoteId)return S.remoteId;
+ if(remoteTripPromise)return remoteTripPromise;
+ remoteTripPromise=(async()=>{
+  const query='/rest/v1/trips?select=id,trip_code,status&user_id=eq.'+encodeURIComponent(AUTH_USER.id)+'&trip_code=eq.'+encodeURIComponent(S.id)+'&limit=1';
+  const existing=await sb(query);
+  if(existing?.length){S.remoteId=existing[0].id;persistRM();return S.remoteId}
+  const d=new Date(S.t0),localDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const body={user_id:AUTH_USER.id,trip_date:localDate,status:cloudTripStatus(S.st),rider_name:AUTH_USER.user_metadata?.full_name||AUTH_USER.email,trip_code:S.id,start_odometer:S.oS,started_at:d.toISOString(),current_stage:cloudTripStage(S.st),parcel_summary:{by_service:{}}};
+  let rows;
+  try{rows=await sb('/rest/v1/trips',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(body)})}
+  catch(error){const retry=await sb(query);if(retry?.length){S.remoteId=retry[0].id;persistRM();return S.remoteId}throw error}
+  if(!rows?.[0]?.id)throw Error('The server did not return a Trip ID.');
+  S.remoteId=rows[0].id;persistRM();
+  await uploadPendingOdoPhoto('start_odometer');await syncRemoteTrip();return S.remoteId;
+ })();
+ try{return await remoteTripPromise}finally{remoteTripPromise=null}
 }
 async function syncRemoteTrip(){
  if(!AUTH||!S.remoteId||remoteSyncBusy)return;remoteSyncBusy=true;
@@ -324,26 +354,29 @@ $('#parcClose').onclick=()=>ov('o-parc',false);$('#o-parc').addEventListener('cl
 function closeAudit(){persistRM();ov('o-aud',false);restoreWorkflowUI()}
 $('#audClose').onclick=closeAudit;$('#o-aud').addEventListener('click',e=>{if(e.target.id==='o-aud')closeAudit()});
 $('#odoOk').onclick=async()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;await beginTrip()}else{S.oE=v;endPhotoFile=odoPhotoFile;persistRM();try{await uploadPendingOdoPhoto('end_odometer')}catch(e){console.error(e);toast('Ending photo upload failed. Trip will remain on this phone.')}await summary()}};
-async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`,P:{},A:{},remoteId:null,tA:0,tC:0,tD:0,nativeKm:0});dcInsideCount=0;dcArrivalHandled=false;
- $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);if(window.RouteMate&&RouteMate.newGpsSession)RouteMate.newGpsSession();startNativeGps();persistRM();
+async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}-${p(n.getSeconds())}`,P:{},A:{},remoteId:null,tA:0,tC:0,tD:0,nativeKm:0,homeReached:false});dcInsideCount=0;deliveryInsideCount=0;homeInsideCount=0;dcArrivalHandled=false;deliveryStartHandled=false;homeArrivalHandled=false;
+ $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);if(window.RouteMate&&RouteMate.newGpsSession)RouteMate.newGpsSession();updateNativeTripStage('toDC');startNativeGps();persistRM();
  if(AUTH){try{await createRemoteTrip()}catch(e){console.error('Trip cloud creation failed',e);toast('Trip is on this phone; cloud save failed. Do not clear app data.')}}}
 const STG=['Heading to Medavakkam DC','Arrived at Dispatch Center','Enter Runsheet','Start delivery','Complete trip'];
 function updateNativeTripNotification(message){try{if(window.RouteMate&&RouteMate.updateTripNotification)RouteMate.updateTripNotification(message)}catch(e){console.warn('Notification update failed',e)}}
+function updateNativeTripStage(stage){try{if(window.RouteMate&&RouteMate.updateTripStage)RouteMate.updateTripStage(stage)}catch(e){console.warn('Native stage update failed',e)}}
+function playUiSound(){try{if(window.RouteMate&&RouteMate.playUiSound)RouteMate.playUiSound()}catch(e){console.warn('UI sound unavailable',e)}}
 function dockAction(label,callback){
  const host=$('#dockIn');$('#dock').style.display='flex';
  host.innerHTML='<button type="button" class="dock-action" aria-label="'+label+'"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="vertical-align:-5px;margin-right:9px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M8 4h8l2 2v14H6V4h2z"/><path d="M9 4v4h6V4M9 13h6M9 17h4"/></svg><span>'+label+'</span></button>';
  const button=host.querySelector('button');
- button.onclick=()=>{if(button.disabled)return;button.disabled=true;button.style.opacity='.75';Promise.resolve().then(callback).catch(e=>{console.error(e);toast('Could not open Runsheet. Please try again.');restoreWorkflowUI()}).finally(()=>{if(button.isConnected){button.disabled=false;button.style.opacity='1'}})};
+ button.onclick=()=>{if(button.disabled)return;button.disabled=true;button.style.opacity='.75';playUiSound();Promise.resolve().then(callback).catch(e=>{console.error(e);toast('Could not open Runsheet. Please try again.');restoreWorkflowUI()}).finally(()=>{if(button.isConnected){button.disabled=false;button.style.opacity='1'}})};
 }
 function stageUI(){
- persistRM();$('#dock').style.display='flex';
+ persistRM();updateNativeTripStage(S.st);$('#dock').style.display='flex';
  const stageIndex={toDC:0,atDC:1,ready:2,deliv:3}[S.st]??0;
  $('#steps').innerHTML=[0,1,2,3,4].map(i=>'<i class="'+(i<stageIndex?'d':i===stageIndex?'c':'')+'"></i>').join('');
  $('#stg').textContent=STG[stageIndex]||'On trip';
  if(S.st==='toDC')dock('b','Slide to mark Arrived',()=>markDcArrival(Date.now(),Number.isFinite(S.dcDistanceMeters)?S.dcDistanceMeters:0));
  else if(S.st==='atDC')dockAction('Enter Runsheet',()=>openParc());
- else if(S.st==='ready')dock('b','Slide to start delivery',()=>{S.st='deliv';S.tD=Date.now();stageUI();syncRemoteTrip();updateNativeTripNotification('Delivery in progress · GPS tracking active');toast('Delivery started')});
- else if(S.st==='deliv')dock('r','Slide to end trip',()=>{if(sum(S.P)>0)openAud();else{S.pend='end';openOdo()}});
+ else if(S.st==='ready')dockStatus('Waiting for Perungudi entry · Delivery starts automatically');
+ else if(S.st==='deliv'&&S.homeReached)dock('r','Slide to end trip',()=>{if(sum(S.P)>0)openAud();else{S.pend='end';openOdo()}});
+ else if(S.st==='deliv')dockStatus('End Trip will be enabled after reaching Home');
  else dock(0);
 }
 let nativeGps=window.__rmRestoreGps||null,lastGpsPoint=window.__rmRestorePoint||null;
@@ -351,33 +384,54 @@ function startNativeGps(){if(window.RouteMate&&RouteMate.startGps)RouteMate.star
 window.onNativeGpsError=(m)=>{toast(m);$('#nxT').textContent=m};
 function stopNativeGps(){if(window.RouteMate&&RouteMate.stopGps)RouteMate.stopGps()}
 const DC_LOCATION={lat:12.916942,lon:80.170093};
-const DC_ARRIVAL_RADIUS_METERS=30;
-let dcInsideCount=0,dcArrivalHandled=false;
+const DELIVERY_ENTRY={lat:12.950008,lon:80.235132};
+const HOME_LOCATION={lat:12.933983,lon:80.246945};
+const DC_ARRIVAL_RADIUS_METERS=250,DELIVERY_ENTRY_RADIUS_METERS=250,HOME_ARRIVAL_RADIUS_METERS=100;
+let dcInsideCount=0,deliveryInsideCount=0,homeInsideCount=0,dcArrivalHandled=false,deliveryStartHandled=S.st==='deliv',homeArrivalHandled=!!S.homeReached;
 function distanceMeters(a,b,c,d){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(c-a),dn=rad(d-b),q=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q))}
 function markDcArrival(now,dcDistance){
  if(S.st!=='toDC'||dcArrivalHandled)return;
  dcArrivalHandled=true;S.st='atDC';S.tA=now;S.dcArrivalDistance=Math.round(dcDistance);
- persistRM();stageUI();syncRemoteTrip();
- updateNativeTripNotification('Arrived at Medavakkam DC · Runsheet entry is ready');
+ persistRM();stageUI();syncRemoteTrip();updateNativeTripNotification('Arrived at Medavakkam DC · Runsheet entry is ready');playUiSound();
  toast('Arrived at Medavakkam Dispatch Center. Tap Enter Runsheet when ready.');
 }
+function markDeliveryStart(now,distance){
+ if(S.st!=='ready'||deliveryStartHandled)return;
+ deliveryStartHandled=true;S.st='deliv';S.tD=now;S.homeReached=false;homeArrivalHandled=false;
+ persistRM();stageUI();syncRemoteTrip();updateNativeTripNotification('Perungudi reached · Delivery started automatically');playUiSound();
+ toast('Perungudi delivery area reached. Delivery started automatically.');
+}
+function markHomeArrival(now,distance){
+ if(S.st!=='deliv'||homeArrivalHandled)return;
+ homeArrivalHandled=true;S.homeReached=true;S.homeDistanceMeters=Math.round(distance);
+ persistRM();stageUI();syncRemoteTrip();updateNativeTripNotification('Reached home · End Trip is now enabled');playUiSound();
+ toast('Reached home. End Trip is now enabled.');
+}
 window.onNativeDcArrival=(timestamp,distance)=>markDcArrival(Number(timestamp)||Date.now(),Number(distance)||Number(S.dcDistanceMeters||0));
+window.onNativeDeliveryStart=(timestamp,distance)=>markDeliveryStart(Number(timestamp)||Date.now(),Number(distance)||0);
+window.onNativeHomeArrival=(timestamp,distance)=>markHomeArrival(Number(timestamp)||Date.now(),Number(distance)||0);
 window.onNativeLocation=(lat,lon,accuracy,speed,ts,totalM)=>{
  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
- const safeAccuracy=Number.isFinite(Number(accuracy))?Number(accuracy):9999;
- const now=Number(ts)||Date.now();
+ const safeAccuracy=Number.isFinite(Number(accuracy))?Number(accuracy):9999,now=Number(ts)||Date.now();
  nativeGps={lat,lon,accuracy:safeAccuracy,speed:Math.max(0,Number(speed)||0),time:now};
  if(S.st!=='idle'&&S.st!=='done'){
   if(Number.isFinite(totalM)&&totalM>=0){
    const nk=totalM/1000,delta=Math.max(0,nk-(S.nativeKm||0));S.nativeKm=nk;
-   if(delta>0){S.km+=delta;if(S.st==='toDC')S.lg[0]+=delta;else if(S.st==='deliv')S.lg[2]+=delta}
+   if(delta>0){S.km+=delta;if(S.st==='toDC')S.lg[0]+=delta;else if(S.st==='atDC'||S.st==='ready')S.lg[1]+=delta;else if(S.st==='deliv')S.lg[2]+=delta}
   }
-  lastGpsPoint={lat,lon,time:now};S.sp=Math.round(nativeGps.speed*3.6);syncGpsPoint(nativeGps);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=accuracy;
+  lastGpsPoint={lat,lon,time:now};S.sp=Math.round(nativeGps.speed*3.6);syncGpsPoint(nativeGps);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=safeAccuracy;
   if(S.st==='toDC'){
-   const dcDistance=distanceMeters(lat,lon,DC_LOCATION.lat,DC_LOCATION.lon);
-   S.dcDistanceMeters=Math.round(dcDistance);
-   if(dcDistance<=DC_ARRIVAL_RADIUS_METERS&&safeAccuracy<=20)dcInsideCount++;else dcInsideCount=0;
-   if(dcInsideCount>=2)markDcArrival(now,dcDistance);
+   const dcDistance=distanceMeters(lat,lon,DC_LOCATION.lat,DC_LOCATION.lon);S.dcDistanceMeters=Math.round(dcDistance);
+   if(dcDistance<=DC_ARRIVAL_RADIUS_METERS&&safeAccuracy<=25)dcInsideCount++;else dcInsideCount=0;
+   if(dcInsideCount>=3)markDcArrival(now,dcDistance);
+  }else if(S.st==='ready'){
+   const deliveryDistance=distanceMeters(lat,lon,DELIVERY_ENTRY.lat,DELIVERY_ENTRY.lon);
+   if(deliveryDistance<=DELIVERY_ENTRY_RADIUS_METERS&&safeAccuracy<=25)deliveryInsideCount++;else deliveryInsideCount=0;
+   if(deliveryInsideCount>=3)markDeliveryStart(now,deliveryDistance);
+  }else if(S.st==='deliv'&&!S.homeReached){
+   const homeDistance=distanceMeters(lat,lon,HOME_LOCATION.lat,HOME_LOCATION.lon);
+   if(homeDistance<=HOME_ARRIVAL_RADIUS_METERS&&safeAccuracy<=20)homeInsideCount++;else homeInsideCount=0;
+   if(homeInsideCount>=3)markHomeArrival(now,homeDistance);
   }
   persistRM();renderGpsStats();if(S.st==='toDC')nxu();
  }
@@ -448,11 +502,11 @@ function summary(){clearInterval(timer);const sim=Date.now()-S.t0,s=new Date(S.t
  $('#sumBody').innerHTML=`<div class="card" style="margin:0 0 10px"><dl><dt>Started</dt><dd>${t12(s)}</dd><dt>Ended</dt><dd>${t12(e)}</dd><dt>Time on duty</dt><dd>${dur(sim)}</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Starting odometer</dt><dd>${S.oS}</dd><dt>Ending odometer</dt><dd>${S.oE}</dd><dt>Distance by odometer</dt><dd>${od} km</dd><dt>Distance by GPS</dt><dd>${f2(S.km)} km</dd><dt>Home to DC</dt><dd>${S.lg[0].toFixed(1)} km</dd><dt>DC to delivery area</dt><dd>${S.lg[1].toFixed(1)} km</dd><dt>Inside delivery area</dt><dd>${S.lg[2].toFixed(1)} km</dd><dt>Top / average speed</dt><dd>${S.mx} / ${S.rec.avg} km/h</dd></dl></div>
  <div class="card" style="margin:0 0 10px"><dl><dt>Collected</dt><dd>${sum(S.P)}</dd><dt>Delivered</dt><dd>${S.rec.del}</dd><dt>Undelivered</dt><dd>${S.rec.und}</dd><dt>RTO / return</dt><dd>${S.rec.rto}</dd><dt>Fuel used (est.)</dt><dd>${L.toFixed(2)} L</dd><dt>Fuel cost (est.)</dt><dd>₹${(L*PRICE).toFixed(0)}</dd><dt>Attendance</dt><dd>Present</dd></dl></div>`;ov('o-sum')}
-$('#sumOk').onclick=async()=>{try{if(AUTH&&S.remoteId){await syncRemoteTrip();await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'completed',ended_at:new Date().toISOString(),end_odometer:S.oE})}); await sb('/rest/v1/trip_share_sessions?trip_id=eq.'+S.remoteId+'&is_active=eq.true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({is_active:false,ended_at:new Date().toISOString()})});}TR.unshift({...S.rec,remoteId:S.remoteId});S.st='idle';persistRM();stopNativeGps();lastGpsPoint=null;dock(0);ov('o-sum',false);rHome();toast('Trip saved to your account');}catch(e){toast('Could not sync trip. Keep app data until sync completes.')}};
+$('#sumOk').onclick=async()=>{try{if(AUTH&&S.remoteId){await syncRemoteTrip();await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'completed',ended_at:new Date().toISOString(),end_odometer:S.oE})}); await sb('/rest/v1/trip_share_sessions?trip_id=eq.'+S.remoteId+'&is_active=eq.true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({is_active:false,ended_at:new Date().toISOString()})});}const completedRecord={...S.rec,remoteId:S.remoteId,status:'completed'};const existingIndex=TR.findIndex(t=>(S.remoteId&&t.remoteId===S.remoteId)||t.id===S.id);if(existingIndex>=0)TR[existingIndex]=completedRecord;else TR.unshift(completedRecord);const seenTrips=new Set();TR=TR.filter(t=>{const key=t.remoteId||t.id;if(seenTrips.has(key))return false;seenTrips.add(key);return true});S.st='idle';S.homeReached=false;persistRM();stopNativeGps();lastGpsPoint=null;dock(0);ov('o-sum',false);rHome();toast('Trip saved to your account');}catch(e){toast('Could not sync trip. Keep app data until sync completes.')}};
 /* trips / vehicle / pay */
 function rTrips(){
- const months={};
- TR.slice().sort((a,b)=>a.d-b.d).forEach(t=>{
+ const months={},history=TR.filter(t=>['completed','cancelled'].includes(String(t.status||'').toLowerCase()));
+ history.slice().sort((a,b)=>a.d-b.d).forEach(t=>{
   const monthKey=t.d.getFullYear()+'-'+String(t.d.getMonth()+1).padStart(2,'0');
   const half=t.d.getDate()<=15?'1–15':'16–'+new Date(t.d.getFullYear(),t.d.getMonth()+1,0).getDate();
   months[monthKey]??={date:new Date(t.d.getFullYear(),t.d.getMonth(),1),periods:{}};
@@ -460,7 +514,7 @@ function rTrips(){
  });
  const run=S.st!=='idle'?'<div class="card"><span class="chip">Trip in progress</span><p class="mut" style="margin:8px 0 0">'+(S.id||'Active trip')+' · '+S.st+'</p></div>':'';
  const card=t=>{const st=String(t.status||'completed').toLowerCase(),label=st==='cancelled'?'Cancelled':st==='completed'?'Completed':'In progress',chip=st==='cancelled'?'bad':st==='completed'?'ok':'';return `<button type="button" class="tc" onclick="openTrip(${TR.indexOf(t)})"><div class="row sp"><b>${t.id}</b><span class="chip ${chip}">${label}</span></div><div class="mut" style="margin:2px 0 6px">${t12(t.d)} to ${st==='completed'||st==='cancelled'?t12(t.e):'In progress'} · ${st==='completed'||st==='cancelled'?dur(t.e-t.d):'In progress'}</div><div class="mut" style="font-size:12px;margin-bottom:8px">Runsheet: ${t.runsheetNumber||'—'}</div><div class="grid g3 stat"><div><b>${t.odo||0}</b><span>km</span></div><div><b>${t.del||0}/${t.col||0}</b><span>Delivered</span></div><div><b>₹${Math.round((t.odo||0)/MIL*PRICE)}</b><span>Fuel</span></div></div><div class="tw" style="margin-top:10px">${Object.keys(t.P||{}).filter(c=>t.P[c]).map(lgi).join('')}</div></button>`};
- if(!TR.length){$('#tripList').innerHTML=run+'<div class="card"><h3>No trips yet</h3><p class="mut">Your new trips will appear here after you complete them.</p></div>';return}
+ if(!history.length){$('#tripList').innerHTML=run+'<div class="card"><h3>No trips yet</h3><p class="mut">Your new trips will appear here after you complete them.</p></div>';return}
  $('#tripList').innerHTML=run+Object.values(months).sort((a,b)=>b.date-a.date).map(m=>{
   const title=m.date.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   return '<h1 style="margin:18px 0 8px">'+title+'</h1>'+['1–15','16–'+new Date(m.date.getFullYear(),m.date.getMonth()+1,0).getDate()].map(p=>m.periods[p]?.length?'<h2 style="margin:12px 0"> '+p+' '+title+'</h2>'+m.periods[p].sort((a,b)=>b.d-a.d).map(card).join(''):'').join('');
