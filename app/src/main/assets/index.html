@@ -198,15 +198,20 @@ try{const a=JSON.parse(localStorage.getItem('rm_active_trip_v2')||'null');if(a&&
 TR.forEach(t=>{t.P=t.P||{};t.tA=t.tA?new Date(t.tA):null;t.tC=t.tC?new Date(t.tC):null;t.tD=t.tD?new Date(t.tD):null;t.d=new Date(t.d);t.e=t.e?new Date(t.e):new Date()});
 try{localStorage.removeItem('rm_trips_v1');}catch(e){} function persistRM(){try{if(S.st!=='idle'&&S.st!=='done')localStorage.setItem('rm_active_trip_v2',JSON.stringify({S,lastGpsPoint,nativeGps}));else localStorage.removeItem('rm_active_trip_v2')}catch(e){} if(AUTH&&S.remoteId)syncRemoteTrip()} let timer,perms=false,sl={};
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
-function ov(id,on=true){$('#'+id).classList.toggle('on',on)}
+function ov(id,on=true){const el=$('#'+id);if(!el)return;el.classList.toggle('on',on)}
+function restoreWorkflowUI(){try{if(S.st==='idle'){rHome()}else{stageUI();if(S.st==='ready')$('#pcard').style.display='block'}}catch(e){console.error('Workflow UI restore failed',e);toast('Screen restored. Please try again.')}}
 /* nav */
 const IC={home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',trips:'<path d="M4 6h16M4 12h16M4 18h10"/>',veh:'<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6M6 14l3-7h4l3 3h2"/>',pay:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
 [['home','Home'],['trips','Trips'],['veh','Vehicle'],['pay','Pay'],['me','Profile']].forEach(([k,l])=>{const b=document.createElement('button');b.dataset.k=k;b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>${l}`;b.onclick=()=>go(k);$('#navIn').append(b)});
 function go(k){$$('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+(k==='me'?'me':k)));$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));$('#dock').style.display=k==='home'?'flex':'none';if(k==='trips')rTrips();if(k==='veh'){rVeh();rFuel()}if(k==='pay'){rPay();loadBankHistory()}if(k==='me')rMe();scrollTo(0,0)}
 /* slider */
 function dock(kind,label,cb){const d=$('#dockIn');if(!kind){d.innerHTML='';return}
- d.innerHTML=`<div class="sl ${kind}"><input type="range" min="0" max="100" value="0" aria-label="${label}"><span>${label}</span></div>`;const i=d.querySelector('input');
- i.oninput=()=>i.style.setProperty('--p',i.value+'%');let done=false;const end=()=>{if(done)return;if(+i.value>=96){done=true;d.innerHTML='';cb()}else{i.value=0;i.style.setProperty('--p','0%')}};i.onchange=end;i.onpointerup=end;i.ontouchend=end}
+ d.innerHTML=`<div class="sl ${kind}"><input type="range" min="0" max="100" value="0" aria-label="${label}"><span>${label}</span></div>`;const i=d.querySelector('input');let done=false,committed=false;
+ const reset=()=>{if(!done){i.value='0';i.style.setProperty('--p','0%')}};
+ i.oninput=()=>i.style.setProperty('--p',i.value+'%');
+ const end=()=>{if(done||committed)return;if(+i.value>=96){done=true;committed=true;d.innerHTML='';try{cb()}catch(e){console.error(e);toast('Action failed. Please try again.');restoreWorkflowUI()}}else reset()};
+ i.onchange=end;i.onpointerup=end;i.ontouchend=end;i.onpointercancel=reset;i.onblur=()=>{if(!done)reset()};
+}
 /* login */
 const sessionKey='rm_supabase_session_v1';
 let SB=null,AUTH=null,AUTH_USER=null,odoPhotoFile=null,endPhotoFile=null,remoteSyncBusy=false,lastRemoteLocationAt=0;
@@ -295,9 +300,12 @@ function showOdoPhoto(file){if(!file)return;odoPhotoFile=file;const u=URL.create
 window.onNativeOdometerRead=(text)=>{const matches=String(text||'').match(/[0-9]{4,7}/g)||[];if(!matches.length){$('#odoRes').style.display='block';$('#ocrStatus').textContent='Could not read the number clearly. Please enter it manually.';toast('Odometer not detected. Enter it manually.');return}const value=matches.map(x=>Number(x)).filter(x=>x>0&&x<1000000).sort((a,b)=>b-a)[0];if(value){$('#odo').value=String(value);$('#odoRes').style.display='block';$('#ocrStatus').textContent='OCR detected '+value+' km. Check and confirm.';toast('Odometer reading detected: '+value+' km')}};window.onNativeOdometerError=(message)=>{$('#odoRes').style.display='block';$('#ocrStatus').textContent=message||'OCR failed. Enter manually.';toast(message||'OCR failed')};
 let odoPhotoInput;$('#snap').onclick=()=>{if(!odoPhotoInput){odoPhotoInput=document.createElement('input');odoPhotoInput.type='file';odoPhotoInput.accept='image/*';odoPhotoInput.setAttribute('capture','environment');odoPhotoInput.onchange=()=>{const f=odoPhotoInput.files&&odoPhotoInput.files[0];if(!f)return;showOdoPhoto(f);odoPhotoInput.value=''}}odoPhotoInput.click()};
 $('#odoManual').onclick=()=>{$('#odoRes').style.display='block';$('#ocrStatus').textContent='Enter the odometer value manually.';$('#odo').focus()};
-$('#odoClose').onclick=()=>ov('o-odo',false);$('#o-odo').addEventListener('click',e=>{if(e.target.id==='o-odo')ov('o-odo',false)});
+function cancelOdometer(){const wasEnd=S.pend==='end';ov('o-odo',false);odoPhotoFile=null;endPhotoFile=null;if(wasEnd){openAud(true)}else{S.pend='';restoreWorkflowUI()} }
+$('#odoClose').onclick=cancelOdometer;$('#o-odo').addEventListener('click',e=>{if(e.target.id==='o-odo')cancelOdometer()});
+window.onNativeCameraReturned=()=>{setTimeout(()=>{restoreWorkflowUI();},80)};
 $('#parcClose').onclick=()=>ov('o-parc',false);$('#o-parc').addEventListener('click',e=>{if(e.target.id==='o-parc')ov('o-parc',false)});
-$('#audClose').onclick=()=>ov('o-aud',false);$('#o-aud').addEventListener('click',e=>{if(e.target.id==='o-aud')ov('o-aud',false)});
+function closeAudit(){persistRM();ov('o-aud',false);restoreWorkflowUI()}
+$('#audClose').onclick=closeAudit;$('#o-aud').addEventListener('click',e=>{if(e.target.id==='o-aud')closeAudit()});
 $('#odoOk').onclick=async()=>{const v=parseInt($('#odo').value,10);if(!Number.isFinite(v)||v<=0){toast('Enter odometer reading from photo');return}if(S.pend==='end'&&v<S.oS){toast('Ending odometer cannot be lower than starting odometer');return}ov('o-odo',false);if(S.pend==='start'){S.oS=v;await beginTrip()}else{S.oE=v;endPhotoFile=odoPhotoFile;persistRM();try{await uploadPendingOdoPhoto('end_odometer')}catch(e){console.error(e);toast('Ending photo upload failed. Trip will remain on this phone.')}await summary()}};
 async function beginTrip(){const n=new Date(),p=x=>String(x).padStart(2,'0');Object.assign(S,{st:'toDC',km:0,lg:[0,0,0],sp:0,mx:0,t0:Date.now(),id:`RM${String(n.getFullYear()).slice(2)}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}`,P:{},A:{},remoteId:null,tA:0,tC:0,tD:0,nativeKm:0});
  $('#tid').textContent=S.id;$('#pcard').style.display='none';lastGpsPoint=nativeGps?{lat:nativeGps.lat,lon:nativeGps.lon,time:nativeGps.time}:null;rHome();toast(nativeGps?'Trip started with phone GPS.':'Waiting for phone GPS; distance will not increase without GPS.');clearInterval(timer);timer=setInterval(tick,1000);if(window.RouteMate&&RouteMate.newGpsSession)RouteMate.newGpsSession();startNativeGps();persistRM();
@@ -367,7 +375,7 @@ function openParc(){CL.forEach(c=>S.P[c]=S.P[c]||0);stepper($('#pl'),CL,S.P,pt);
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 function pt(){$('#ptot').textContent=sum(S.P);$('#psave').disabled=!sum(S.P)}
 $('#psave').onclick=async()=>{if(!sum(S.P))return;if(AUTH&&S.remoteId){try{await sb('/rest/v1/trips?id=eq.'+S.remoteId,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({current_stage:'ready',stage_timestamps:{collected:new Date().toISOString()},parcel_summary:{collected:sum(S.P),by_service:S.P}})})}catch(e){toast('Parcel cloud save failed: '+e.message);return}}ov('o-parc',false);S.st='ready';S.tC=Date.now();persistRM();$('#pcard').style.display='block';$('#ptxt').innerHTML='<div class="tw">'+CL.filter(c=>S.P[c]).map(c=>`<span class="chip">${lgi(c)}${c} ${S.P[c]}</span>`).join('')+'</div><div style="margin-top:8px"><b>Total '+sum(S.P)+'</b></div>';toast('Parcels saved. Attendance: Present');stageUI()};
-function openAud(){S.A={Delivered:0,Undelivered:0,'RTO / return':0};$('#aT').textContent=sum(S.P);stepper($('#al'),['Delivered','Undelivered','RTO / return'],S.A,au);au();ov('o-aud')}
+function openAud(preserve=false){if(!preserve||!S.A)S.A={Delivered:0,Undelivered:0,'RTO / return':0};S.A=S.A||{Delivered:0,Undelivered:0,'RTO / return':0};$('#aT').textContent=sum(S.P);stepper($('#al'),['Delivered','Undelivered','RTO / return'],S.A,au);au();ov('o-aud')}
 function au(){const ok=sum(S.A)===sum(S.P),m=$('#amsg');m.className='chip '+(ok?'ok':'bad');m.textContent=ok?'All parcels accounted for':(sum(S.A)>sum(S.P)?'Too many: ':'Still to account for: ')+Math.abs(sum(S.P)-sum(S.A));$('#asave').disabled=!ok}
 $('#asave').onclick=()=>{ov('o-aud',false);S.pend='end';persistRM();openOdo()};
 /* summary */
