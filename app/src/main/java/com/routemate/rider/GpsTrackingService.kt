@@ -31,6 +31,10 @@ class GpsTrackingService : Service(), LocationListener {
  private var lastLon = Double.NaN
  private var lastTime = 0L
  private var dcInsideCount = 0
+ private var deliveryInsideCount = 0
+ private var homeInsideCount = 0
+ private var acceptedGpsSegments = 0
+ private var rejectedGpsSegments = 0
  private var notificationText = "GPS tracking is active until the trip is ended"
 
  override fun onCreate() {
@@ -39,6 +43,10 @@ class GpsTrackingService : Service(), LocationListener {
   createNotificationChannel()
   notificationText = prefs.getString("notification_text", notificationText) ?: notificationText
   dcInsideCount = prefs.getInt("dc_inside_count", 0)
+  deliveryInsideCount = prefs.getInt("delivery_inside_count", 0)
+  homeInsideCount = prefs.getInt("home_inside_count", 0)
+  acceptedGpsSegments = prefs.getInt("gps_accepted_segments", 0)
+  rejectedGpsSegments = prefs.getInt("gps_rejected_segments", 0)
   val notification = buildNotification()
   if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
   else startForeground(NOTIFICATION_ID, notification)
@@ -53,7 +61,9 @@ class GpsTrackingService : Service(), LocationListener {
   if (intent?.action == ACTION_UPDATE_NOTIFICATION) {
    notificationText = intent.getStringExtra(EXTRA_NOTIFICATION_TEXT)?.take(140) ?: notificationText
    val manualArrival = notificationText.startsWith("Arrived at Medavakkam DC")
-   prefs.edit().putString("notification_text", notificationText).putBoolean("dc_arrived", manualArrival || prefs.getBoolean("dc_arrived", false)).apply()
+   val edit = prefs.edit().putString("notification_text", notificationText).putBoolean("dc_arrived", manualArrival || prefs.getBoolean("dc_arrived", false))
+   if (manualArrival) edit.putString("trip_stage", "atDC")
+   edit.apply()
    val updated = buildNotification()
    if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, updated, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
    else startForeground(NOTIFICATION_ID, updated)
@@ -66,6 +76,11 @@ class GpsTrackingService : Service(), LocationListener {
     sendGpsStatus("Phone GPS is switched off."); stopSelf(); return START_NOT_STICKY
    }
    meters = prefs.getString("meters", "0")?.toDoubleOrNull() ?: 0.0
+   dcInsideCount = prefs.getInt("dc_inside_count", 0)
+   deliveryInsideCount = prefs.getInt("delivery_inside_count", 0)
+   homeInsideCount = prefs.getInt("home_inside_count", 0)
+   acceptedGpsSegments = prefs.getInt("gps_accepted_segments", 0)
+   rejectedGpsSegments = prefs.getInt("gps_rejected_segments", 0)
    if (prefs.getBoolean("has_last", false)) {
     lastLat = prefs.getString("lat", "")?.toDoubleOrNull() ?: Double.NaN
     lastLon = prefs.getString("lon", "")?.toDoubleOrNull() ?: Double.NaN
@@ -109,9 +124,10 @@ class GpsTrackingService : Service(), LocationListener {
   if (!prefs.getBoolean("active", false)) return
   if (System.currentTimeMillis() - location.time > 15000L) return
   val accuracy = if (location.hasAccuracy()) location.accuracy else 999f
-  // Keep a rolling GPS anchor and accumulate normal 1-second scooter movement.
-  // The previous 8 m threshold discarded most 1-second fixes at city speeds.
-  if (accuracy <= 25f) {
+
+  // Distance is calculated from consecutive accurate GPS fixes. The former
+  // 8-metre minimum discarded ordinary 1-second scooter movement.
+  if (accuracy <= 20f) {
    if (lastLat.isNaN() || lastLon.isNaN() || lastTime <= 0L) {
     setAnchor(location)
    } else {
@@ -121,53 +137,107 @@ class GpsTrackingService : Service(), LocationListener {
     val seconds = (location.time - lastTime) / 1000.0
     val impliedSpeed = if (seconds > 0.0) d / seconds else 0.0
     val reportedSpeed = if (location.hasSpeed()) location.speed.toDouble() else 0.0
-    val validInterval = seconds in 0.5..15.0
-    val plausibleSpeed = impliedSpeed <= 45.0
-    val gpsConfirmsMotion = location.hasSpeed() && reportedSpeed >= 1.0
-    val displacementConfirmsMotion = impliedSpeed >= 2.0 && d >= maxOf(5.0, accuracy.toDouble() * 0.55) && accuracy <= 12f
-    val moving = (gpsConfirmsMotion && impliedSpeed >= 0.7 && d >= 1.5) || displacementConfirmsMotion
-    if (validInterval && plausibleSpeed && moving) {
+    val validInterval = seconds in 0.5..20.0
+    val plausibleMovement = impliedSpeed <= 35.0
+    val speedConfirmsMovement = location.hasSpeed() && reportedSpeed >= 0.8 && d >= 0.8
+    val displacementConfirmsMovement = accuracy <= 10f && impliedSpeed >= 2.0 &&
+      d >= maxOf(1.5, accuracy.toDouble() * 0.35)
+    if (validInterval && plausibleMovement && (speedConfirmsMovement || displacementConfirmsMovement)) {
      meters += d
+     acceptedGpsSegments += 1
+    } else {
+     rejectedGpsSegments += 1
     }
-    // Always advance the anchor after a fresh, accurate fix. This prevents
-    // stationary GPS drift from accumulating while retaining small moving segments.
+    // Advance the anchor on each fresh accurate fix. Never retain an old
+    // anchor across a long GPS outage and accidentally count a straight jump.
     setAnchor(location)
    }
-  } else {
-   // An inaccurate fix must not be used as a distance anchor.
+  } else if (lastTime > 0L && location.time - lastTime > 20000L) {
    lastLat = Double.NaN; lastLon = Double.NaN; lastTime = 0L
    prefs.edit().putBoolean("has_last", false).apply()
   }
+  prefs.edit().putInt("gps_accepted_segments", acceptedGpsSegments)
+   .putInt("gps_rejected_segments", rejectedGpsSegments).apply()
+
   var dcArrivedNow = false
+  var deliveryStartedNow = false
+  var homeArrivedNow = false
   var dcDistanceMeters = 0
-  if (!prefs.getBoolean("dc_arrived", false)) {
-   if (accuracy <= 20f) {
-    val dcResult = FloatArray(1)
-    Location.distanceBetween(location.latitude, location.longitude, 12.916942, 80.170093, dcResult)
-    dcDistanceMeters = dcResult[0].toInt()
-    if (dcResult[0] <= 30f) {
-     dcInsideCount += 1
-     prefs.edit().putInt("dc_inside_count", dcInsideCount).apply()
-     if (dcInsideCount >= 2) {
-      dcArrivedNow = true
-      notificationText = "Arrived at Medavakkam DC · Runsheet entry is ready"
-      prefs.edit().putBoolean("dc_arrived", true).putInt("dc_inside_count", 0).putString("notification_text", notificationText).apply()
-      getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
-     }
-    } else {
+  var deliveryDistanceMeters = 0
+  var homeDistanceMeters = 0
+  var dcEventTime = location.time
+  var deliveryEventTime = location.time
+  var homeEventTime = location.time
+  var stage = prefs.getString("trip_stage", "toDC") ?: "toDC"
+
+  if (accuracy <= 25f && stage == "toDC" && !prefs.getBoolean("dc_arrived", false)) {
+   val distance = FloatArray(1)
+   Location.distanceBetween(location.latitude, location.longitude, 12.916942, 80.170093, distance)
+   dcDistanceMeters = distance[0].toInt()
+   if (distance[0] <= 250f) {
+    dcInsideCount += 1
+    if (dcInsideCount >= 3) {
+     dcArrivedNow = true
+     stage = "atDC"
+     notificationText = "Arrived at Medavakkam DC · Runsheet entry is ready"
+     prefs.edit().putBoolean("dc_arrived", true).putString("trip_stage", stage)
+      .putLong("dc_arrival_time", dcEventTime).putInt("dc_inside_count", 0)
+      .putString("notification_text", notificationText).apply()
      dcInsideCount = 0
-     prefs.edit().putInt("dc_inside_count", 0).apply()
     }
-   } else {
-    dcInsideCount = 0
-    prefs.edit().putInt("dc_inside_count", 0).apply()
-   }
+   } else dcInsideCount = 0
+  } else if (stage != "toDC") dcInsideCount = 0
+
+  if (accuracy <= 25f && stage == "ready" && !prefs.getBoolean("delivery_started", false)) {
+   val distance = FloatArray(1)
+   Location.distanceBetween(location.latitude, location.longitude, 12.950008, 80.235132, distance)
+   deliveryDistanceMeters = distance[0].toInt()
+   if (distance[0] <= 250f) {
+    deliveryInsideCount += 1
+    if (deliveryInsideCount >= 3) {
+     deliveryStartedNow = true
+     stage = "deliv"
+     notificationText = "Perungudi reached · Delivery started automatically"
+     prefs.edit().putBoolean("delivery_started", true).putString("trip_stage", stage)
+      .putLong("delivery_start_time", deliveryEventTime).putInt("delivery_inside_count", 0)
+      .putString("notification_text", notificationText).apply()
+     deliveryInsideCount = 0
+    }
+   } else deliveryInsideCount = 0
+  } else if (stage != "ready") deliveryInsideCount = 0
+
+  if (accuracy <= 20f && stage == "deliv" && !prefs.getBoolean("home_arrived", false)) {
+   val distance = FloatArray(1)
+   Location.distanceBetween(location.latitude, location.longitude, 12.933983, 80.246945, distance)
+   homeDistanceMeters = distance[0].toInt()
+   if (distance[0] <= 100f) {
+    homeInsideCount += 1
+    if (homeInsideCount >= 3) {
+     homeArrivedNow = true
+     notificationText = "Reached home · End Trip is now enabled"
+     prefs.edit().putBoolean("home_arrived", true).putLong("home_arrival_time", homeEventTime)
+      .putInt("home_inside_count", 0).putString("notification_text", notificationText).apply()
+     homeInsideCount = 0
+    }
+   } else homeInsideCount = 0
+  } else if (stage != "deliv") homeInsideCount = 0
+
+  prefs.edit().putInt("dc_inside_count", dcInsideCount)
+   .putInt("delivery_inside_count", deliveryInsideCount)
+   .putInt("home_inside_count", homeInsideCount).apply()
+
+  if (dcArrivedNow || deliveryStartedNow || homeArrivedNow) {
+   getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
   }
+
   val update = Intent(ACTION_LOCATION).setPackage(packageName).apply {
    putExtra("lat", location.latitude); putExtra("lon", location.longitude)
    putExtra("accuracy", accuracy); putExtra("speed", if (location.hasSpeed()) location.speed else 0f)
    putExtra("time", location.time); putExtra("meters", meters)
-   putExtra("dc_arrived", dcArrivedNow); putExtra("dc_distance_m", dcDistanceMeters)
+   putExtra("dc_arrived", dcArrivedNow); putExtra("dc_distance_m", dcDistanceMeters); putExtra("dc_arrival_time", dcEventTime)
+   putExtra("delivery_started", deliveryStartedNow); putExtra("delivery_distance_m", deliveryDistanceMeters); putExtra("delivery_start_time", deliveryEventTime)
+   putExtra("home_arrived", homeArrivedNow); putExtra("home_distance_m", homeDistanceMeters); putExtra("home_arrival_time", homeEventTime)
+   putExtra("gps_accepted_segments", acceptedGpsSegments); putExtra("gps_rejected_segments", rejectedGpsSegments)
   }
   sendBroadcast(update)
  }
@@ -179,7 +249,6 @@ class GpsTrackingService : Service(), LocationListener {
  override fun onBind(intent: Intent?): IBinder? = null
  override fun onDestroy() {
   try { locationManager.removeUpdates(this) } catch (_: Exception) {}
-  prefs.edit().putBoolean("active", false).apply()
   try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
   super.onDestroy()
  }
