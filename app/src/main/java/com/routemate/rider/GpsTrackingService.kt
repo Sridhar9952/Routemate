@@ -30,6 +30,7 @@ class GpsTrackingService : Service(), LocationListener {
  private var lastLat = Double.NaN
  private var lastLon = Double.NaN
  private var lastTime = 0L
+ private var dcInsideCount = 0
  private var notificationText = "GPS tracking is active until the trip is ended"
 
  override fun onCreate() {
@@ -37,6 +38,7 @@ class GpsTrackingService : Service(), LocationListener {
   locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
   createNotificationChannel()
   notificationText = prefs.getString("notification_text", notificationText) ?: notificationText
+  dcInsideCount = prefs.getInt("dc_inside_count", 0)
   val notification = buildNotification()
   if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
   else startForeground(NOTIFICATION_ID, notification)
@@ -50,7 +52,8 @@ class GpsTrackingService : Service(), LocationListener {
  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
   if (intent?.action == ACTION_UPDATE_NOTIFICATION) {
    notificationText = intent.getStringExtra(EXTRA_NOTIFICATION_TEXT)?.take(140) ?: notificationText
-   prefs.edit().putString("notification_text", notificationText).apply()
+   val manualArrival = notificationText.startsWith("Arrived at Medavakkam DC")
+   prefs.edit().putString("notification_text", notificationText).putBoolean("dc_arrived", manualArrival || prefs.getBoolean("dc_arrived", false)).apply()
    val updated = buildNotification()
    if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, updated, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
    else startForeground(NOTIFICATION_ID, updated)
@@ -136,10 +139,36 @@ class GpsTrackingService : Service(), LocationListener {
     setAnchor(location)
    }
   }
+  var dcArrivedNow = false
+  var dcDistanceMeters = 0
+  if (!prefs.getBoolean("dc_arrived", false)) {
+   if (accuracy <= 20f) {
+    val dcResult = FloatArray(1)
+    Location.distanceBetween(location.latitude, location.longitude, 12.916942, 80.170093, dcResult)
+    dcDistanceMeters = dcResult[0].toInt()
+    if (dcResult[0] <= 30f) {
+     dcInsideCount += 1
+     prefs.edit().putInt("dc_inside_count", dcInsideCount).apply()
+     if (dcInsideCount >= 2) {
+      dcArrivedNow = true
+      notificationText = "Arrived at Medavakkam DC · Runsheet entry is ready"
+      prefs.edit().putBoolean("dc_arrived", true).putInt("dc_inside_count", 0).putString("notification_text", notificationText).apply()
+      getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+     }
+    } else {
+     dcInsideCount = 0
+     prefs.edit().putInt("dc_inside_count", 0).apply()
+    }
+   } else {
+    dcInsideCount = 0
+    prefs.edit().putInt("dc_inside_count", 0).apply()
+   }
+  }
   val update = Intent(ACTION_LOCATION).setPackage(packageName).apply {
    putExtra("lat", location.latitude); putExtra("lon", location.longitude)
    putExtra("accuracy", accuracy); putExtra("speed", if (location.hasSpeed()) location.speed else 0f)
    putExtra("time", location.time); putExtra("meters", meters)
+   putExtra("dc_arrived", dcArrivedNow); putExtra("dc_distance_m", dcDistanceMeters)
   }
   sendBroadcast(update)
  }
