@@ -512,7 +512,7 @@ window.onNativeLocation=(lat,lon,accuracy,speed,ts,totalM)=>{
    const nk=totalM/1000,delta=Math.max(0,nk-(S.nativeKm||0));S.nativeKm=nk;
    if(delta>0){if(S.st==='toDC')S.lg[0]+=delta;else if(S.st==='departed')S.lg[1]+=delta;else if(S.st==='deliv')S.lg[2]+=delta;S.km=Number(S.lg[0]||0)+Number(S.lg[1]||0)+Number(S.lg[2]||0)}
   }
-  lastGpsPoint={lat,lon,time:now};if(!Array.isArray(S.routePoints))S.routePoints=[];const prev=S.routePoints[S.routePoints.length-1];if(!prev||distanceMeters(prev[0],prev[1],lat,lon)>=5||now-(S.routePointTime||0)>=10000){S.routePoints.push([lat,lon]);if(S.routePoints.length>1200)S.routePoints.splice(0,S.routePoints.length-1200);S.routePointTime=now;persistRM();}S.sp=Math.round(nativeGps.speed*3.6);syncGpsPoint(nativeGps);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=safeAccuracy;updateLiveLeaflet(lat,lon,safeAccuracy);
+  lastGpsPoint={lat,lon,time:now};if(!Array.isArray(S.routePoints))S.routePoints=[];const prev=S.routePoints[S.routePoints.length-1];if(!prev||distanceMeters(prev[0],prev[1],lat,lon)>=5||now-(S.routePointTime||0)>=10000){S.routePoints.push([lat,lon]);if(S.routePoints.length>1200)S.routePoints.splice(0,S.routePoints.length-1200);S.routePointTime=now;persistRM();}S.sp=Math.round(nativeGps.speed*3.6);syncGpsPoint(nativeGps);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=safeAccuracy;if(typeof window.updateLiveLeaflet==='function')window.updateLiveLeaflet(lat,lon,safeAccuracy);
   if(S.st==='toDC'){
    const dcDistance=distanceMeters(lat,lon,DC_LOCATION.lat,DC_LOCATION.lon);S.dcDistanceMeters=Math.round(dcDistance);
    if(dcDistance<=DC_ARRIVAL_RADIUS_METERS&&safeAccuracy<=25)dcInsideCount++;else dcInsideCount=0;
@@ -788,8 +788,8 @@ nav{background:rgba(255,255,255,.97);backdrop-filter:blur(18px);border-top:1px s
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   line=L.polyline([],{color:'#2457d6',weight:5,opacity:.9,lineCap:'round',lineJoin:'round'}).addTo(map);
   L.marker(home,{icon:pin('#0a9b70')}).addTo(map).bindPopup('Home');L.marker(dc,{icon:pin('#d28a21')}).addTo(map).bindPopup('Medavakkam DC');L.marker(area,{icon:pin('#d64b55')}).addTo(map).bindPopup('Perungudi delivery area');
-  const pts=Array.isArray(window.S?.routePoints)?window.S.routePoints:[];if(pts.length)line.setLatLngs(pts);
-  if(window.lastGpsPoint)window.updateLiveLeaflet(lastGpsPoint.lat,lastGpsPoint.lon,window.nativeGps?.accuracy||0);
+  const pts=Array.isArray(S?.routePoints)?window.S.routePoints:[];if(pts.length)line.setLatLngs(pts);
+  if(lastGpsPoint)window.updateLiveLeaflet(lastGpsPoint.lat,lastGpsPoint.lon,nativeGps?.accuracy||0);
   const st=document.getElementById('mapStatus');if(st)st.textContent=pts.length?'GPS route restored · '+pts.length+' points':'Map ready · waiting for trip GPS';
   setTimeout(()=>map.invalidateSize(),250);
  }
@@ -797,12 +797,12 @@ nav{background:rgba(255,255,255,.97);backdrop-filter:blur(18px);border-top:1px s
   if(!map||!line||!Number.isFinite(lat)||!Number.isFinite(lon))return;
   const p=[lat,lon],pts=Array.isArray(window.S?.routePoints)?window.S.routePoints:[],all=line.getLatLngs();if(!all.length||map.distance(all[all.length-1],p)>=5)line.addLatLng(p);
   if(!marker)marker=L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:'#2457d6',fillOpacity:1}).addTo(map).bindPopup('Your current GPS location');else marker.setLatLng(p);
-  if(!hasCentered){map.setView(p,15);hasCentered=true;}
+  if(!hasCentered){map.setView(p,15);hasCentered=true;setTimeout(()=>map.invalidateSize(),180);}
   const st=document.getElementById('mapStatus');if(st)st.textContent='GPS live · Accuracy ±'+Math.round(accuracy||0)+' m · '+pts.length+' saved points';
  };
  window.centerLiveLeaflet=function(){if(!map)return;const p=window.lastGpsPoint;if(p)map.setView([p.lat,p.lon],16);else map.fitBounds([home,dc,area],{padding:[25,25]});};
  document.getElementById('mapCenter')?.addEventListener('click',()=>window.centerLiveLeaflet());
- document.getElementById('mapNavigate')?.addEventListener('click',()=>{const p=window.nativeGps||window.lastGpsPoint;let dest=dc;if(window.S?.st==='departed')dest=area;else if(window.S?.st==='deliv')dest=home;const origin=p?'&origin='+p.lat+','+p.lon:'';window.location.href='https://www.google.com/maps/dir/?api=1'+origin+'&destination='+dest[0]+','+dest[1]+'&travelmode=driving';});
+ document.getElementById('mapNavigate')?.addEventListener('click',()=>{const p=window.nativeGps||window.lastGpsPoint;let dest=dc;if(S?.st==='departed')dest=area;else if(window.S?.st==='deliv')dest=home;const origin=p?'&origin='+p.lat+','+p.lon:'';window.location.href='https://www.google.com/maps/dir/?api=1'+origin+'&destination='+dest[0]+','+dest[1]+'&travelmode=driving';});
  window.addEventListener('resize',()=>{if(map)setTimeout(()=>map.invalidateSize(),150)});
  }
 })();
