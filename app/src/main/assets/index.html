@@ -804,6 +804,5 @@ nav{background:rgba(255,255,255,.97);backdrop-filter:blur(18px);border-top:1px s
  document.getElementById('mapCenter')?.addEventListener('click',()=>window.centerLiveLeaflet());
  document.getElementById('mapNavigate')?.addEventListener('click',()=>{const p=nativeGps||lastGpsPoint;let dest=dc;if(S?.st==='departed')dest=area;else if(S?.st==='deliv')dest=home;const origin=p?'&origin='+p.lat+','+p.lon:'';window.location.href='https://www.google.com/maps/dir/?api=1'+origin+'&destination='+dest[0]+','+dest[1]+'&travelmode=driving';});
  window.addEventListener('resize',()=>{if(map)setTimeout(()=>map.invalidateSize(),150)});
- }
 })();
 </script></body></html>
