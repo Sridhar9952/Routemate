@@ -187,14 +187,14 @@ input:focus{border-color:#2453d4;box-shadow:0 0 0 3px rgba(36,83,212,.12)}
  </div>
  <div id="trip" style="display:none">
   <div class="card hero"><div class="row sp"><span class="chip" style="background:rgba(255,255,255,.14);color:#fff">● GPS active in background</span><span id="tid" style="font-size:12px;opacity:.75"></span></div>
-   <div class="row sp" style="margin-top:14px"><div><div class="km" id="km">0.00</div><div style="opacity:.75">km by GPS</div></div>
+   <div class="row sp" style="margin-top:14px"><div><div class="km" id="km">0.00</div><div class="trip-total-label">TOTAL DISTANCE TRAVELLED · KM</div></div>
    <div style="text-align:center"><svg class="gauge" viewBox="0 0 150 96" role="img" aria-label="Speed"><path d="M15 85A60 60 0 0 1 135 85" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="12" stroke-linecap="round"/><path id="arc" d="M15 85A60 60 0 0 1 135 85" fill="none" stroke="#4ADE9C" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/><text x="75" y="76" text-anchor="middle" fill="#fff" font-size="30" font-weight="800" id="spd">0</text><text x="75" y="92" text-anchor="middle" fill="#fff" opacity=".7" font-size="11">km/h</text></svg></div></div>
    <div class="steps" id="steps"></div><div id="stg" style="margin-top:8px;font-weight:600"></div></div>
+  <div class="card trip-distance-card" aria-label="Trip distance breakdown"><div class="row sp trip-distance-heading"><h3>Distance breakdown</h3><span class="chip" id="distanceStatus">Live total</span></div><div class="trip-distance-grid"><div class="trip-distance-item"><span class="trip-distance-icon">⌂</span><b id="l0">0.0 km</b><span>Home → Medavakkam DC</span></div><div class="trip-distance-item"><span class="trip-distance-icon">↗</span><b id="l1">0.0 km</b><span>Medavakkam DC → Perungudi</span></div><div class="trip-distance-item"><span class="trip-distance-icon">◎</span><b id="l2">0.0 km</b><span>Inside Perungudi area</span></div></div><p class="trip-distance-note">The total above is the sum of these three stages. Distance is counted only during the active stage.</p></div>
   <div class="card" id="nx"><div class="row sp"><h3 id="nxT">Heading to Medavakkam DC</h3><span class="chip" id="nxC">--</span></div><div class="mut" style="font-size:13px;margin-top:2px">Dispatch Center geofence · automatic arrival within 250 m</div><div class="pb" style="height:10px;margin-top:12px"><i id="nxB" style="width:0;background:var(--blue)"></i></div><div class="row sp" style="margin-top:6px"><span class="mut" id="nxL"></span><b id="nxE"></b></div></div>
   <button class="btn" id="shTop" style="background:var(--green);margin-bottom:12px">Share this trip with someone</button>
   <div class="grid g3"><div class="card stat"><b id="dur">0:00</b><span>Duty time</span></div><div class="card stat"><b id="mx">0</b><span>Top km/h</span></div><div class="card stat"><b id="av">0</b><span>Avg km/h</span></div></div>
-  <div class="card"><div class="row sp"><h3>Route</h3><button class="btn alt sm" id="shareBtn">Share live trip</button></div><svg class="map" viewBox="0 0 300 150" id="map1" style="margin-top:10px"></svg>
-   <div class="grid g3" style="margin-top:10px"><div class="stat"><b id="l0">0.0</b><span>Home to DC</span></div><div class="stat"><b id="l1">0.0</b><span>DC to area</span></div><div class="stat"><b id="l2">0.0</b><span>In area</span></div></div></div>
+  <div class="card"><div class="row sp"><h3>Route overview</h3><button class="btn alt sm" id="shareBtn">Share live trip</button></div><svg class="map" viewBox="0 0 300 150" id="map1" style="margin-top:10px"></svg><p class="mut" style="font-size:12px;margin:8px 0 0">GPS route progress for the current trip.</p></div>
   <div class="card" id="pcard" style="display:none"><div class="row sp"><h3>Parcels</h3><span class="chip ok">Present marked</span></div><div class="mut" id="ptxt" style="margin-top:6px"></div></div>
  </div>
 </section>
@@ -510,7 +510,7 @@ window.onNativeLocation=(lat,lon,accuracy,speed,ts,totalM)=>{
   if(Number.isFinite(totalM)&&totalM>=0){
    if(!Number.isFinite(S.nativeKm))S.nativeKm=Math.max(0,Number(S.km||0))*1000;
    const nk=totalM/1000,delta=Math.max(0,nk-(S.nativeKm||0));S.nativeKm=nk;
-   if(delta>0){S.km+=delta;if(S.st==='toDC')S.lg[0]+=delta;else if(S.st==='departed')S.lg[1]+=delta;else if(S.st==='deliv')S.lg[2]+=delta}
+   if(delta>0){if(S.st==='toDC')S.lg[0]+=delta;else if(S.st==='departed')S.lg[1]+=delta;else if(S.st==='deliv')S.lg[2]+=delta;S.km=Number(S.lg[0]||0)+Number(S.lg[1]||0)+Number(S.lg[2]||0)}
   }
   lastGpsPoint={lat,lon,time:now};S.sp=Math.round(nativeGps.speed*3.6);syncGpsPoint(nativeGps);S.mx=Math.max(S.mx,S.sp);S.gpsAccuracy=safeAccuracy;
   if(S.st==='toDC'){
@@ -529,7 +529,7 @@ window.onNativeLocation=(lat,lon,accuracy,speed,ts,totalM)=>{
   persistRM();renderGpsStats();if(S.st==='toDC')nxu();
  }
 };
-function renderGpsStats(){const elapsed=Math.max(0,(Date.now()-S.t0)/1000),hours=elapsed/3600;$('#km').textContent=f2(S.km);$('#spd').textContent=S.sp;$('#arc').setAttribute('stroke-dasharray',Math.min(100,S.sp/60*100)+' 100');$('#dur').textContent=Math.floor(elapsed/3600)+':'+String(Math.floor(elapsed/60%60)).padStart(2,'0');$('#mx').textContent=S.mx;$('#av').textContent=hours>0?Math.round(S.km/hours):0;[0,1,2].forEach(i=>$('#l'+i).textContent=S.lg[i].toFixed(1));nxu()}
+function renderGpsStats(){const elapsed=Math.max(0,(Date.now()-S.t0)/1000),hours=elapsed/3600;S.km=Number(S.lg?.[0]||0)+Number(S.lg?.[1]||0)+Number(S.lg?.[2]||0);$('#km').textContent=f2(S.km);$('#spd').textContent=S.sp;$('#arc').setAttribute('stroke-dasharray',Math.min(100,S.sp/60*100)+' 100');$('#dur').textContent=Math.floor(elapsed/3600)+':'+String(Math.floor(elapsed/60%60)).padStart(2,'0');$('#mx').textContent=S.mx;$('#av').textContent=hours>0?Math.round(S.km/hours):0;[0,1,2].forEach(i=>$('#l'+i).textContent=Number(S.lg[i]||0).toFixed(1)+' km');$('#distanceStatus').textContent=S.st==='toDC'?'Home → DC':S.st==='departed'?'DC → Perungudi':S.st==='deliv'?'Delivery area':'At DC';nxu()}
 function tick(){if(S.st==='idle')return;renderGpsStats();if(!nativeGps)$('#nxT').textContent='Waiting for phone GPS signal';}
 function nxu(){const rem=Number.isFinite(S.dcDistanceMeters)?S.dcDistanceMeters:Math.max(0,(PLAN[0]-S.lg[0])*1000),m=x=>x>=1000?(x/1000).toFixed(1)+' km':Math.round(x)+' m',tot=PLAN[0]+PLAN[1],left=Math.max(0,tot-S.lg[0]-S.lg[1]),sp=Math.max(S.sp,20),eta=k=>t12(new Date(Date.now()+k/sp*3600000));let T,C,B,L,E;
  if(S.st==='toDC'){T='Heading to Medavakkam DC';C=m(rem)+' to go';B=S.lg[0]/PLAN[0]*100;L='Home to DC';E='Arrive '+eta(rem/1000)}
@@ -727,4 +727,27 @@ async function loadTripPhotos(t){
 const clock=()=>{const p=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).split(' ');$('#clk').textContent=p[0];$('#clks').textContent=(p[1]||'').toUpperCase()};clock();setInterval(clock,1000);
 go('home');
 $('#changePassword').onclick=async()=>{if(!AUTH||!AUTH_USER){toast('Please sign in again');return}const current=$('#currentPassword').value,next=$('#newPassword').value,confirm=$('#confirmPassword').value;if(!current||!next||!confirm){$('#passwordStatus').textContent='Complete all three password fields.';return}if(next.length<10){$('#passwordStatus').textContent='Use at least 10 characters for the new password.';return}if(next===current){$('#passwordStatus').textContent='Choose a new password different from the current one.';return}if(next!==confirm){$('#passwordStatus').textContent='New password and confirmation do not match.';return}const b=$('#changePassword');b.disabled=true;b.textContent='Updating securely…';$('#passwordStatus').textContent='Verifying your current password…';try{const response=await fetch(SB.supabaseUrl+'/auth/v1/user',{method:'PUT',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({current_password:current,password:next})});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.msg||data.message||data.error_description||'Password could not be changed');$('#currentPassword').value='';$('#newPassword').value='';$('#confirmPassword').value='';$('#passwordStatus').textContent='Password updated successfully. Use your new password next time you sign in.';toast('Password changed successfully')}catch(e){$('#passwordStatus').textContent=e.message||'Password update failed.';toast('Password update failed')}finally{b.disabled=false;b.textContent='Update password securely'}};
-</script></body></html>
+</script><style id="routemate-distance-premium">
+/* Trip distance hierarchy and compact vehicle identity */
+.trip-total-label{font-size:11px;letter-spacing:1.15px;font-weight:800;color:rgba(255,255,255,.78);margin-top:7px}
+.trip-distance-card{padding:15px 14px 13px;border:1px solid #dce5f3;background:linear-gradient(145deg,#fff 0%,#f5f8ff 100%)}
+.trip-distance-heading{margin-bottom:12px}
+.trip-distance-heading h3{font-size:17px}
+.trip-distance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trip-distance-item{min-width:0;padding:11px 8px 10px;border-radius:14px;background:#edf2ff;border:1px solid #e1e9fb;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.trip-distance-icon{width:25px;height:25px;display:grid;place-items:center;border-radius:8px;background:#fff;color:#1f4fd8;font-weight:900;font-size:17px}
+.trip-distance-item b{font-size:clamp(15px,4.5vw,20px);line-height:1.2;color:#102653;white-space:nowrap;font-variant-numeric:tabular-nums}
+.trip-distance-item>span:last-child{font-size:10px;line-height:1.35;color:#596987;font-weight:650}
+.trip-distance-note{font-size:11px;line-height:1.45;color:var(--mut);margin:10px 2px 0}
+.vehicle-summary{gap:10px;padding:14px 15px}
+.vehicle-main{display:flex;align-items:center;gap:13px}
+.vehicle-logo{width:60px!important;height:60px!important;border-radius:15px}
+.vehicle-copy{min-width:0;flex:1}
+.vehicle-copy h3{font-size:18px;line-height:1.25;letter-spacing:-.25px;white-space:normal;overflow-wrap:normal;word-break:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vehicle-copy .mut{font-size:13px;line-height:1.4;margin-top:5px}
+.vehicle-plate-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px}
+.vehicle-plate-row>span:first-child{font-size:12px;white-space:nowrap}
+.vehicle-plate-row .plate{font-size:clamp(13px,4vw,17px)!important;letter-spacing:1.5px;padding:8px 11px!important;white-space:nowrap}
+@media(max-width:370px){.trip-distance-grid{gap:6px}.trip-distance-item{padding:9px 6px}.trip-distance-item>span:last-child{font-size:9px}.vehicle-plate-row{align-items:flex-start;flex-direction:column;gap:6px}.vehicle-plate-row .plate{align-self:flex-start}}
+</style>
+</body></html>
